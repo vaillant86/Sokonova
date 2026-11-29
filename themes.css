@@ -1,43 +1,48 @@
 /* =========================================================
-   THEME 1: CLASSIC (DEFAULT VARIABLES)
+   THEME 1: CLASSIC (BOSCO / SALVIA / AMBRA)
    ========================================================= */
 :root {
-    --bg-top: #1f1846;
-    --bg-bottom: #0a0817;
-    --bg-glow: #3a2d7a;
+    --bg-top: #10241e;
+    --bg-bottom: #07110e;
+    --bg-glow: #1b4332;
     --bg-grid: transparent;
-    --text-main: #f1f5f9;
-    --panel: #1c1636;
-    --panel-border: rgba(255, 255, 255, 0.08);
-    --btn-top: #3b3266;
-    --btn-bottom: #2a2350;
-    --board-top: #332a57;
-    --board-bottom: #1d1734;
-    --board-border: rgba(255, 255, 255, 0.06);
-    --title-gradient: linear-gradient(90deg, #fcd34d, #fb923c 45%, #f472b6);
-    --title-shadow: 0 2px 20px rgba(251, 146, 60, 0.25);
-    --accent: #fcd34d;
-    --accent-soft: rgba(251, 191, 36, 0.15);
-    --accent-border: rgba(251, 191, 36, 0.35);
-    --wall-base: #4a3d63;
-    --floor: #2a2443;
+    --text-main: #eef7f2;
+    --panel: #112620;
+    --panel-border: rgba(167, 243, 208, 0.12);
+    --btn-top: #1e4237;
+    --btn-bottom: #142e26;
+    --board-top: #19382e;
+    --board-bottom: #0e211b;
+    --board-border: rgba(167, 243, 208, 0.10);
+    --title-gradient: linear-gradient(90deg, #6ee7b7, #fbbf24 55%, #fb923c);
+    --title-shadow: 0 2px 20px rgba(52, 211, 153, 0.22);
+    --accent: #34d399;
+    --accent-soft: rgba(52, 211, 153, 0.16);
+    --accent-border: rgba(52, 211, 153, 0.38);
+    --wall-base: #285244;
+    --floor: #152e26;
     --target-color: #fbbf24;
-    --target-bg: rgba(251, 191, 36, 0.12);
+    --target-bg: rgba(251, 191, 36, 0.14);
     --target-glow: rgba(251, 191, 36, 0.45);
-    --crate-a: #d69a55;
-    --crate-b: #9c6532;
-    --crate-line: #5c3a1c;
-    --crate-done-a: #6ee7a0;
-    --crate-done-b: #16a34a;
-    --crate-done-line: #14532d;
-    --crate-done-glow: rgba(74, 222, 128, 0.55);
-    --player-bg: radial-gradient(circle at 35% 30%, #bfdbfe 0%, #3b82f6 45%, #1e3a8a 100%);
-    --modal-top: #2a2350;
-    --modal-bottom: #1a1534;
-    --modal-btn-bg: linear-gradient(180deg, #fbbf24, #f59e0b);
-    --modal-btn-text: #1c1636;
-    --kbd-bg: #2a2350;
-    --kbd-text: #e2e8f0;
+    --crate-a: #e09f5a;
+    --crate-b: #a6692e;
+    --crate-line: #5e3814;
+    --crate-done-a: #6ee7b7;
+    --crate-done-b: #10b981;
+    --crate-done-line: #065f46;
+    --crate-done-glow: rgba(52, 211, 153, 0.55);
+    --player-bg: radial-gradient(circle at 35% 30%, #fef3c7 0%, #f59e0b 48%, #b45309 100%);
+    --modal-top: #17332a;
+    --modal-bottom: #0d1f19;
+    --modal-btn-bg: linear-gradient(180deg, #34d399, #10b981);
+    --modal-btn-text: #052e22;
+    --kbd-bg: #17332a;
+    --kbd-text: #d1fae5;
+    --ambient-crate: #e09f5a;
+    --ambient-crate-stroke: #a6692e;
+    --ambient-teleport: #c084fc;
+    --ambient-door: #f87171;
+    --ambient-plate: #fbbf24;
     --cell: clamp(24px, min(7vw, 6.5vh), 56px);
 }
 
@@ -91,6 +96,11 @@ body[data-theme="scifi"] {
     --modal-btn-bg: linear-gradient(180deg, #38bdf8, #0284c7);
     --modal-btn-text: #04101f;
     --kbd-bg: #111c33;
+    --ambient-crate: #f59e0b;
+    --ambient-crate-stroke: #d97706;
+    --ambient-teleport: #22d3ee;
+    --ambient-door: #fb7185;
+    --ambient-plate: #38bdf8;
 }
 
 body[data-theme="scifi"] #game-board {
@@ -254,6 +264,11 @@ body[data-theme="arcade"] {
     --modal-btn-bg: #facc15;
     --modal-btn-text: #0f172a;
     --kbd-bg: #1e293b;
+    --ambient-crate: #f97316;
+    --ambient-crate-stroke: #9a3412;
+    --ambient-teleport: #e879f9;
+    --ambient-door: #f87171;
+    --ambient-plate: #facc15;
 }
 
 body[data-theme="arcade"],
@@ -530,12 +545,21 @@ body[data-theme="monument"] {
     --modal-btn-text: #fffbf4;
     --kbd-bg: #fffaf2;
     --kbd-text: #3d352e;
+    --ambient-crate: #c85a43;
+    --ambient-crate-stroke: #8f3522;
+    --ambient-teleport: #6d4f8a;
+    --ambient-door: #b8442e;
+    --ambient-plate: #357365;
 }
 
 body[data-theme="monument"],
 body[data-theme="monument"] #start-overlay,
 body[data-theme="monument"] #dashboard-overlay {
     background: radial-gradient(circle at 50% 25%, var(--bg-top) 0%, var(--bg-bottom) 100%);
+}
+
+body[data-theme="monument"] #start-ambient-canvas {
+    opacity: 0.16;
 }
 
 body[data-theme="monument"] .text-slate-400 { color: #7c6f63; }

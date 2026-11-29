@@ -173,9 +173,10 @@
 
     <!-- Welcome screen -->
     <div id="start-overlay" class="fixed inset-0 z-[60] flex flex-col items-center justify-center cursor-pointer transition-opacity duration-500">
-        <div class="logo-crate"></div>
-        <h1 class="title text-5xl mb-3">Sokonova</h1>
-        <p class="text-slate-300 text-lg animate-pulse text-center px-4">
+        <canvas id="start-ambient-canvas" aria-hidden="true"></canvas>
+        <div class="logo-crate relative z-10"></div>
+        <h1 class="title relative z-10 text-5xl mb-3">Sokonova</h1>
+        <p class="text-slate-300 relative z-10 text-lg animate-pulse text-center px-4">
             <span id="start-touch-text" class="only-touch">Swipe to start</span>
             <span id="start-keyboard-text" class="only-keyboard">Press any key to start</span>
         </p>

@@ -2153,5 +2153,152 @@ function setupDashboardControls() {
     }
 }
 
+(() => {
+    const canvas = document.getElementById('start-ambient-canvas');
+    const overlay = document.getElementById('start-overlay');
+    if (!canvas || !overlay) return;
+
+    const ctx = canvas.getContext('2d');
+    const kinds = ['crate', 'teleport', 'door', 'plate'];
+    let items = [];
+    let rafId = null;
+    let width = 0;
+    let height = 0;
+
+    function readPalette() {
+        const styles = getComputedStyle(document.body);
+        return {
+            crate: styles.getPropertyValue('--ambient-crate').trim() || '#d69a55',
+            crateStroke: styles.getPropertyValue('--ambient-crate-stroke').trim() || '#9c6532',
+            teleport: styles.getPropertyValue('--ambient-teleport').trim() || '#c084fc',
+            door: styles.getPropertyValue('--ambient-door').trim() || '#f87171',
+            plate: styles.getPropertyValue('--ambient-plate').trim() || '#fbbf24',
+        };
+    }
+
+    function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = overlay.clientWidth || window.innerWidth;
+        height = overlay.clientHeight || window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function seedItems() {
+        const count = Math.max(12, Math.min(26, Math.floor((width * height) / 42000)));
+        items = Array.from({ length: count }, (_, i) => {
+            const angle = (i * 2.39996) % (Math.PI * 2);
+            const speed = 7 + (i % 4) * 2.2; // lento e costante, senza strappi
+            return {
+                kind: kinds[i % kinds.length],
+                x: ((i * 173) % Math.max(width, 200)),
+                y: ((i * 257) % Math.max(height, 200)),
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                size: 24 + (i % 3) * 8,
+                phase: i * 0.9,
+            };
+        });
+    }
+
+    function drawItem(item, palette, timeSec) {
+        const s = item.size;
+        const half = s / 2;
+        const gentleBob = Math.sin(timeSec * 0.8 + item.phase) * 2;
+
+        ctx.save();
+        ctx.translate(item.x, item.y + gentleBob);
+        ctx.lineWidth = 2;
+
+        if (item.kind === 'crate') {
+            ctx.fillStyle = palette.crate;
+            ctx.strokeStyle = palette.crateStroke;
+            ctx.beginPath();
+            ctx.roundRect(-half, -half, s, s, 5);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-half * 0.55, -half * 0.55);
+            ctx.lineTo(half * 0.55, half * 0.55);
+            ctx.moveTo(half * 0.55, -half * 0.55);
+            ctx.lineTo(-half * 0.55, half * 0.55);
+            ctx.stroke();
+        } else if (item.kind === 'teleport') {
+            ctx.strokeStyle = palette.teleport;
+            ctx.beginPath();
+            ctx.arc(0, 0, half * 0.88, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.arc(0, 0, half * 0.56, timeSec * 0.25, timeSec * 0.25 + Math.PI * 2);
+            ctx.stroke();
+        } else if (item.kind === 'door') {
+            ctx.fillStyle = palette.door;
+            ctx.strokeStyle = palette.door;
+            ctx.beginPath();
+            ctx.roundRect(-half, -half * 0.85, s, s * 0.85, 4);
+            ctx.stroke();
+
+            for (let gx = -half * 0.5; gx <= half * 0.5; gx += s * 0.33) {
+                ctx.beginPath();
+                ctx.moveTo(gx, -half * 0.65);
+                ctx.lineTo(gx, half * 0.65);
+                ctx.stroke();
+            }
+        } else if (item.kind === 'plate') {
+            ctx.strokeStyle = palette.plate;
+            ctx.beginPath();
+            ctx.roundRect(-half * 0.85, -half * 0.85, s * 0.85, s * 0.85, 5);
+            ctx.stroke();
+
+            ctx.fillStyle = palette.plate;
+            ctx.beginPath();
+            ctx.arc(0, 0, s * 0.14, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.restore();
+    }
+
+    let lastTs = performance.now();
+
+    function tick(now) {
+        const dt = Math.min((now - lastTs) / 1000, 0.05);
+        lastTs = now;
+
+        const isHidden = overlay.classList.contains('hidden') || parseFloat(getComputedStyle(overlay).opacity) === 0;
+        if (!isHidden) {
+            const palette = readPalette();
+            ctx.clearRect(0, 0, width, height);
+
+            const margin = 48;
+            for (const item of items) {
+                item.x += item.vx * dt;
+                item.y += item.vy * dt;
+
+                if (item.x < -margin) item.x = width + margin;
+                if (item.x > width + margin) item.x = -margin;
+                if (item.y < -margin) item.y = height + margin;
+                if (item.y > height + margin) item.y = -margin;
+
+                drawItem(item, palette, now / 1000);
+            }
+        }
+
+        rafId = requestAnimationFrame(tick);
+    }
+
+    resizeCanvas();
+    seedItems();
+    window.addEventListener('resize', () => {
+        resizeCanvas();
+        seedItems();
+    });
+    rafId = requestAnimationFrame(tick);
+})();
+
 // Start
 init();
