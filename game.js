@@ -1869,13 +1869,22 @@ function checkWinCondition() {
         saveLevelStars(completedLevel, earnedStars);
 
         setTimeout(() => {
+            const isLastLevel = completedLevel >= levelsList.length;
             const wasBoss = isBossLevel(completedLevel);
-            const title = wasBoss ? t('bossDefeatedTitle') : t('levelCompleteTitle');
-            const msg = t('levelCompleteMsg');
+            const title = isLastLevel
+                ? t('victoryTitle')
+                : (wasBoss ? t('bossDefeatedTitle') : t('levelCompleteTitle'));
+            const msg = isLastLevel
+                ? t('victoryMsg')
+                : t('levelCompleteMsg');
 
             showModal(title, msg, () => {
-                currentLevelIndex++;
-                loadLevel(currentLevelIndex);
+                if (isLastLevel) {
+                    goHome();
+                } else {
+                    currentLevelIndex++;
+                    loadLevel(currentLevelIndex);
+                }
             }, {
                 earned: earnedStars
             });
