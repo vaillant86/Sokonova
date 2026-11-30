@@ -1863,6 +1863,17 @@ function checkWinCondition() {
         updatePauseUI();
         playSound('win');
 
+        playerDir = 'down';
+        render();
+        const playerEl = boardEl.querySelector('.player');
+        if (playerEl) {
+            playerEl.dataset.dir = 'down';
+            playerEl.classList.add('player-victory');
+            const smile = document.createElement('span');
+            smile.className = 'victory-smile';
+            playerEl.appendChild(smile);
+        }
+
         const completedLevel = currentLevelIndex + 1;
         const levelEntry = levelsList[currentLevelIndex];
         const earnedStars = calculateEarnedStars(pushCount, levelEntry);
@@ -1888,7 +1899,7 @@ function checkWinCondition() {
             }, {
                 earned: earnedStars
             });
-        }, 200);
+        }, 750);
     }
 }
 

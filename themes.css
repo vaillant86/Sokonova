@@ -47,18 +47,6 @@
 }
 
 /* =========================================================
-   SHARED THEME RESETS
-   ========================================================= */
-body[data-theme="scifi"] .box-on-target::before,
-body[data-theme="monument"] .box-on-target::before {
-    width: auto;
-    height: auto;
-    border: none;
-    transform: none;
-    filter: none;
-}
-
-/* =========================================================
    THEME 2: SCI-FI
    ========================================================= */
 body[data-theme="scifi"] {
@@ -128,6 +116,11 @@ body[data-theme="scifi"] .box-on-target::before {
     border-radius: 50%;
     background: radial-gradient(circle, #d1fae5 0%, #10b981 55%, transparent 72%);
     box-shadow: 0 0 12px rgba(52, 211, 153, 0.9);
+    width: auto;
+    height: auto;
+    border: none;
+    transform: none;
+    filter: none;
 }
 
 body[data-theme="scifi"] .plate:not(.player):not(.box):not(.box-on-target)::before {
@@ -224,6 +217,13 @@ body[data-theme="scifi"] .level-tile.tile-boss:not(:disabled) {
 
 body[data-theme="scifi"] .tile-boss-tag {
     color: #e9d5ff;
+}
+
+body[data-theme="scifi"] .player.player-victory::before {
+    background:
+        radial-gradient(circle at 36% 30%, #0f172a 0 6%, #ffffff 7% 14%, transparent 15%),
+        radial-gradient(circle at 64% 30%, #0f172a 0 6%, #ffffff 7% 14%, transparent 15%);
+    background-repeat: no-repeat;
 }
 
 /* =========================================================
@@ -461,6 +461,10 @@ body[data-theme="arcade"].boss-level #game-board {
     box-shadow: 0 8px 0 #7f1d1d;
 }
 
+body[data-theme="arcade"].boss-level #undo-btn {
+    border-color: #c85a43;
+}
+
 body[data-theme="arcade"] .badge-room {
     background: #1d4ed8;
     color: #fef08a;
@@ -502,6 +506,17 @@ body[data-theme="arcade"] .level-tile.tile-boss:not(:disabled) {
 
 body[data-theme="arcade"] .tile-boss-tag {
     color: #f43f5e;
+}
+
+body[data-theme="arcade"] .player.player-victory::before {
+    background:
+        radial-gradient(circle at 36% 34%, #0f172a 0 6%, #ffffff 7% 14%, transparent 15%),
+        radial-gradient(circle at 64% 34%, #0f172a 0 6%, #ffffff 7% 14%, transparent 15%);
+    background-repeat: no-repeat;
+}
+
+body[data-theme="arcade"] .victory-smile {
+    top: 67%;
 }
 
 /* =========================================================
@@ -664,6 +679,11 @@ body[data-theme="monument"] .box-on-target::before {
     box-shadow:
         0 3px 0 var(--crate-done-line),
         0 5px 8px rgba(42, 74, 66, 0.2);
+    width: auto;
+    height: auto;
+    border: none;
+    transform: none;
+    filter: none;
 }
 
 body[data-theme="monument"] .plate:not(.player):not(.box):not(.box-on-target)::before {
@@ -779,7 +799,6 @@ body[data-theme="monument"].boss-level #game-board {
         0 4px 0 #993c28;
 }
 
-body[data-theme="arcade"].boss-level #undo-btn,
 body[data-theme="monument"].boss-level #undo-btn,
 body[data-theme="monument"] .level-tile.tile-boss:not(:disabled) {
     border-color: #c85a43;
@@ -828,4 +847,15 @@ body[data-theme="monument"] #dash-range-label {
 body[data-theme="monument"] .start-credits,
 body[data-theme="monument"] .start-support {
     opacity: 0.82;
+}
+
+body[data-theme="monument"] .player.player-victory::before {
+    background:
+        radial-gradient(circle at 36% 30%, #faf6ef 0 11%, transparent 12%),
+        radial-gradient(circle at 64% 30%, #faf6ef 0 11%, transparent 12%);
+    background-repeat: no-repeat;
+}
+
+body[data-theme="monument"] .victory-smile {
+    border-bottom-color: #faf6ef;
 }
