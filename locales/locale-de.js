@@ -11,6 +11,8 @@ window.SOKONOVA_LOCALES.de = {
     timeLabel: 'Zeit',
     soundOnTitle: 'Ton: AN',
     soundOffTitle: 'Ton: AUS',
+    creditsCreatedBy: "Erstellt von",
+    supportProject: "Unterstütze dieses Projekt",
     undoTitle: 'Rückgängig ({left} übrig)',
     undoEmptyTitle: 'Keine Rückgängig-Aktionen übrig',
     undoBossTitle: 'Rückgängig in Boss-Leveln deaktiviert',

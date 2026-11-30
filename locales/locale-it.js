@@ -11,6 +11,8 @@ window.SOKONOVA_LOCALES.it = {
     timeLabel: 'Tempo',
     soundOnTitle: 'Audio: ATTIVO',
     soundOffTitle: 'Audio: DISATTIVATO',
+    creditsCreatedBy: "Creato da",
+    supportProject: "Sostieni questo progetto",
     undoTitle: 'Annulla mossa ({left} rimaste)',
     undoEmptyTitle: 'Nessun annullamento disponibile',
     undoBossTitle: 'Annulla disabilitato nei livelli Boss',

@@ -11,6 +11,8 @@ window.SOKONOVA_LOCALES.fr = {
     timeLabel: 'Temps',
     soundOnTitle: 'Son : ACTIVÉ',
     soundOffTitle: 'Son : DÉSACTIVÉ',
+    creditsCreatedBy: "Créé par",
+    supportProject: "Soutenir ce projet",
     undoTitle: 'Annuler ({left} restants)',
     undoEmptyTitle: "Plus d'annulations disponibles",
     undoBossTitle: 'Annulation désactivée dans les niveaux Boss',

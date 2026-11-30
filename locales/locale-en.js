@@ -11,6 +11,8 @@ window.SOKONOVA_LOCALES.en = {
     timeLabel: 'Time',
     soundOnTitle: 'Sound: ON',
     soundOffTitle: 'Sound: OFF',
+    creditsCreatedBy: "Created by",
+    supportProject: "Support this project",
     undoTitle: 'Undo move ({left} left)',
     undoEmptyTitle: 'No undos left',
     undoBossTitle: 'Undo disabled on Boss levels',

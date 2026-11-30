@@ -11,6 +11,8 @@ window.SOKONOVA_LOCALES.es = {
     timeLabel: 'Tiempo',
     soundOnTitle: 'Sonido: ACTIVADO',
     soundOffTitle: 'Sonido: DESACTIVADO',
+    creditsCreatedBy: "Creado por",
+    supportProject: "Apoya este proyecto",
     undoTitle: 'Deshacer ({left} restantes)',
     undoEmptyTitle: 'No quedan acciones para deshacer',
     undoBossTitle: 'Deshacer desactivado en los niveles de Jefe',

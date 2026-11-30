@@ -811,3 +811,59 @@ body.boss-level #undo-btn {
     background: var(--accent);
     transform: scale(1.25);
 }
+
+/* =========================================================
+   FOOTER
+   ========================================================= */
+.start-footer {
+    position: absolute !important;
+    bottom: max(1.05rem, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    white-space: nowrap;
+    cursor: default;
+}
+
+.start-credits {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.78rem;
+    color: var(--text-main);
+    opacity: 0.65;
+}
+
+.start-credits strong {
+    font-weight: 600;
+}
+
+.credits-sep {
+    opacity: 0.5;
+}
+
+.credits-link {
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 600;
+    border-bottom: 1px solid transparent;
+    transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.credits-link:hover {
+    opacity: 1;
+    border-bottom-color: var(--accent);
+}
+
+.start-support {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.73rem;
+    color: var(--text-main);
+    opacity: 0.58;
+}

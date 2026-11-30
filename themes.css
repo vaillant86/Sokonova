@@ -824,3 +824,8 @@ body[data-theme="monument"] #dash-total-completed,
 body[data-theme="monument"] #dash-range-label {
     color: #7c6f63;
 }
+
+body[data-theme="monument"] .start-credits,
+body[data-theme="monument"] .start-support {
+    opacity: 0.82;
+}

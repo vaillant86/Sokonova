@@ -204,6 +204,16 @@ function applyLanguage(lang) {
         themeBtn.title = t('themeTitle', { label: currentTheme.label });
     }
 
+    const createdByEl = document.getElementById('credits-created-by');
+    if (createdByEl) {
+        createdByEl.textContent = t('creditsCreatedBy');
+    }
+
+    const supportTextEl = document.getElementById('support-project-text');
+    if (supportTextEl) {
+        supportTextEl.textContent = t('supportProject');
+    }
+
     updateSoundUI();
     updateUndoUI();
     updatePauseUI();
