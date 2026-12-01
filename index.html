@@ -14,7 +14,7 @@
         <!-- Language toggle button -->
         <button id="lang-btn" type="button" aria-label="Language: English" title="Language: English" class="btn-icon px-2.5 py-2 flex items-center justify-center gap-1.5 text-xs sm:text-[11px] font-bold uppercase tracking-wide">
             <span class="h-5 flex items-center justify-center shrink-0">
-                <!-- Union Jack (EN) -->
+                <!-- English Flag (EN) -->
                 <svg id="flag-en" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 36" class="h-3.5 w-5 rounded-[2px] shrink-0 shadow-sm">
                     <clipPath id="uk-clip"><rect width="60" height="36" rx="3"/></clipPath>
                     <g clip-path="url(#uk-clip)">
@@ -97,7 +97,7 @@
     <!-- Main vertical game stack with equal vertical spacing -->
     <main id="game-stack" class="w-full px-4 mt-10 sm:mt-0 flex flex-col items-center gap-4">
 
-        <!-- 1. Title & Level indicator -->
+        <!-- Title & Level indicator -->
         <div class="text-center">
             <h1 class="title text-3xl sm:text-4xl leading-tight">Sokonova</h1>
             <div class="flex items-center justify-center gap-2 mt-1">
@@ -106,7 +106,7 @@
             </div>
         </div>
 
-        <!-- 2. HUD controls bar aligned to the board width -->
+        <!-- HUD controls bar aligned to the board width -->
         <div id="hud-controls" class="flex items-stretch justify-between gap-2">
             <div class="pill flex-1 px-2.5 py-1.5 text-center min-w-0 flex flex-col justify-center">
                 <p id="pushes-label" class="text-[10px] text-slate-400 uppercase tracking-widest font-bold leading-none mb-1">Pushes</p>
@@ -140,7 +140,7 @@
             </button>
         </div>
 
-        <!-- 3. Board -->
+        <!-- Board -->
         <div id="board-wrapper" class="relative">
             <div id="game-board"></div>
             <div id="pause-overlay" class="pause-hidden" aria-hidden="true">
@@ -152,7 +152,7 @@
             </div>
         </div>
 
-        <!-- 4. Hint -->
+        <!-- Hint -->
         <div id="hint-box" class="text-slate-400 text-sm text-center px-2 max-w-md min-h-[2.25rem] flex items-center justify-center">
             <span id="hint-keyboard" class="only-keyboard">Move with <kbd>Arrows</kbd> or <kbd>WASD</kbd>.</span>
             <span id="hint-touch" class="only-touch">Swipe on the screen to move.</span>
@@ -180,24 +180,6 @@
             <span id="start-touch-text" class="only-touch">Swipe to start</span>
             <span id="start-keyboard-text" class="only-keyboard">Press any key to start</span>
         </p>
-
-    <footer class="start-footer z-10" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
-    <div class="start-credits">
-        <span><span id="credits-created-by">Created by</span> <strong>Francesco Muriana</strong></span>
-        <span class="credits-sep" aria-hidden="true">·</span>
-        <a href="https://github.com/vaillant86/sokonova" target="_blank" rel="noopener noreferrer" class="credits-link">
-            GitHub
-        </a>
-    </div>
-    <p class="start-support">
-        <span id="support-project-text">Support this project</span>
-        <span class="credits-sep" aria-hidden="true">·</span>
-        <a href="https://paypal.me/commurciv" target="_blank" rel="noopener noreferrer" class="credits-link">
-            PayPal
-        </a>
-    </p>
-</footer>
-    </div>
 
     <!-- Level selection dashboard -->
     <div id="dashboard-overlay" class="hidden fixed inset-0 z-[58] flex flex-col items-center justify-center px-3 sm:px-6 pt-14 pb-4 sm:py-6 transition-opacity duration-300 opacity-0">
@@ -241,6 +223,25 @@
             </div>
         </div>
     </div>
+
+    <!-- Footer -->
+    <footer class="start-footer z-10" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
+    <div class="start-credits">
+        <span><span id="credits-created-by">Created by</span> <strong>Francesco Muriana</strong></span>
+        <span class="credits-sep" aria-hidden="true">·</span>
+        <a href="https://github.com/vaillant86/sokonova" target="_blank" rel="noopener noreferrer" class="credits-link">
+            GitHub
+        </a>
+    </div>
+    <p class="start-support">
+        <span id="support-project-text">Support this project</span>
+        <span class="credits-sep" aria-hidden="true">·</span>
+        <a href="https://paypal.me/commurciv" target="_blank" rel="noopener noreferrer" class="credits-link">
+            PayPal
+        </a>
+    </p>
+    </div>
+    </footer>
 
     <!-- Locales, levels and game logic -->
     <script src="locales/locale-en.js"></script>
