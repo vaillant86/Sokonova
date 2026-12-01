@@ -867,7 +867,7 @@ function init() {
     });
 
     window.addEventListener('touchstart', (e) => {
-        if (e.target.closest('#top-right-controls, #home-btn')) return;
+        if (e.target.closest('#top-right-controls, #home-btn, .start-footer')) return;
         if (!gameStarted && !dashboardOpen) {
             e.preventDefault();
             openDashboard();
@@ -878,7 +878,7 @@ function init() {
 
     // Click on the start screen (useful on PC)
     document.getElementById('start-overlay').addEventListener('click', (e) => {
-        if (e.target.closest('#top-right-controls, #home-btn')) return;
+        if (e.target.closest('#top-right-controls, #home-btn, .start-footer')) return;
         if (!gameStarted && !dashboardOpen) {
             openDashboard();
         }
