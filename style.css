@@ -893,6 +893,9 @@ body.boss-level #undo-btn {
     font-weight: 600;
     border-bottom: 1px solid transparent;
     transition: opacity 0.15s ease, border-color 0.15s ease;
+    touch-action: auto;
+    user-select: auto;
+    -webkit-user-select: auto;
 }
 
 .credits-link:hover {
