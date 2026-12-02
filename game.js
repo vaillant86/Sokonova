@@ -1,5 +1,5 @@
 /**
- * Sokonova - Version 2.0.0
+ * Sokonova - Version 3.0.0
  * STANDARD SOKOBAN ASCII:
  * '#' = Wall
  * '@' = Player
@@ -16,7 +16,7 @@
  * 'N' / 'S' / 'E' / 'W' = Perimeter room gateway (multi-room levels)
  */
 
-const GAME_VERSION = '2.0.0';
+const GAME_VERSION = '3.0.0';
 
 // Levels are defined in levels.js as `const levels = [...]`
 // Languages are defined in locales folder.

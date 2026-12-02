@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-02
+- Hit 300 levels (v3.0.0)
+
 ## 2026-12-01
 - Add changelog
 - Add version number in game.js

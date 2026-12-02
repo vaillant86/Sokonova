@@ -1,5 +1,5 @@
 /* =========================================================
-   THEME 1: CLASSIC (BOSCO / SALVIA / AMBRA)
+   THEME 1: CLASSIC
    ========================================================= */
 :root {
     --bg-top: #10241e;
@@ -227,7 +227,7 @@ body[data-theme="scifi"] .player.player-victory::before {
 }
 
 /* =========================================================
-   THEME 3: ARCADE 16-BIT
+   THEME 3: ARCADE
    ========================================================= */
 body[data-theme="arcade"] {
     --bg-top: #151926;
