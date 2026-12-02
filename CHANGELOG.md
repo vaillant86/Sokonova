@@ -2,6 +2,10 @@
 
 ## 2026-12-02
 - Hit 300 levels (v3.0.0)
+- New settings button for language, theme, audio and timer
+- Timer can now be toggled on and off for an easier experience
+- Improved tutorial logic and levels
+- Strings in locales are now sorted by name
 
 ## 2026-12-01
 - Add changelog
@@ -21,8 +25,8 @@
 - Refactor: new level engine, split css for base and themes, improved UI and UX
 
 ## 2026-11-26
-- Remove checkpoint codes
 - Hit 200 levels (v2.0.0)
+- Remove checkpoint codes
 
 ## 2026-11-25
 - Various optimizations
@@ -42,10 +46,10 @@
 - Extended languages support
 
 ## 2026-11-20
+- Hit 100 levels (v1.0.0)
 - Add multi language support
 - Fix level progression, boss levels more challenging
 - Add visual effect for boss levels, add undo button
-- Hit 100 levels (v1.0.0)
 - Add audio effects, improve levels logic
 
 ## 2026-11-19

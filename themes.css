@@ -84,6 +84,7 @@ body[data-theme="scifi"] {
     --modal-btn-bg: linear-gradient(180deg, #38bdf8, #0284c7);
     --modal-btn-text: #04101f;
     --kbd-bg: #111c33;
+    --kbd-text: #e0f2fe;
     --ambient-crate: #f59e0b;
     --ambient-crate-stroke: #d97706;
     --ambient-teleport: #22d3ee;
@@ -264,6 +265,7 @@ body[data-theme="arcade"] {
     --modal-btn-bg: #facc15;
     --modal-btn-text: #0f172a;
     --kbd-bg: #1e293b;
+    --kbd-text: #fef08a;
     --ambient-crate: #f97316;
     --ambient-crate-stroke: #9a3412;
     --ambient-teleport: #e879f9;
@@ -312,7 +314,8 @@ body[data-theme="arcade"] .btn-icon:active:not(:disabled) {
 
 body[data-theme="arcade"] #game-board,
 body[data-theme="arcade"] #board-wrapper,
-body[data-theme="arcade"] #modal-content {
+body[data-theme="arcade"] #modal-content,
+body[data-theme="arcade"] #settings-modal-content {
     border-radius: 8px;
 }
 
@@ -410,15 +413,33 @@ body[data-theme="arcade"] .player::before {
     transition: transform 0.05s steps(2);
 }
 
-body[data-theme="arcade"] #modal-content {
+body[data-theme="arcade"] #modal-content,
+body[data-theme="arcade"] #settings-modal-content {
     border-width: 3px;
     box-shadow: 0 8px 0 #090d16;
 }
 
-body[data-theme="arcade"] #modal-btn {
+body[data-theme="arcade"] #modal-btn,
+body[data-theme="arcade"] #settings-close-btn {
     border: 2px solid #090d16;
     border-radius: 6px;
     box-shadow: 0 4px 0 #854d0e;
+}
+
+body[data-theme="arcade"] .settings-row,
+body[data-theme="arcade"] .settings-pill {
+    border-width: 2px;
+    border-radius: 6px;
+}
+
+body[data-theme="arcade"] .settings-pill {
+    box-shadow: 0 3px 0 #090d16;
+    transition: transform 0.06s steps(2);
+}
+
+body[data-theme="arcade"] .settings-pill:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #090d16;
 }
 
 body[data-theme="arcade"] .logo-crate {
@@ -462,7 +483,7 @@ body[data-theme="arcade"].boss-level #game-board {
 }
 
 body[data-theme="arcade"].boss-level #undo-btn {
-    border-color: #c85a43;
+    border-color: #f43f5e;
 }
 
 body[data-theme="arcade"] .badge-room {
@@ -579,7 +600,9 @@ body[data-theme="monument"] #start-ambient-canvas {
 
 body[data-theme="monument"] .text-slate-400 { color: #7c6f63; }
 body[data-theme="monument"] .text-slate-300 { color: #5c5046; }
-body[data-theme="monument"] #timer-display.text-emerald-400 { color: #3d7a6c; }
+body[data-theme="monument"] #timer-display.text-emerald-400,
+body[data-theme="monument"] #opt-sound-value.text-emerald-400,
+body[data-theme="monument"] #opt-timer-value.text-emerald-400 { color: #3d7a6c; }
 body[data-theme="monument"] #timer-display.text-red-400 { color: #c84b31; }
 
 body[data-theme="monument"] .title {
@@ -589,17 +612,20 @@ body[data-theme="monument"] .title {
 
 body[data-theme="monument"] .pill,
 body[data-theme="monument"] .btn-icon,
-body[data-theme="monument"] .level-tile {
+body[data-theme="monument"] .level-tile,
+body[data-theme="monument"] .settings-pill {
     box-shadow: 0 4px 10px rgba(84, 68, 52, 0.08), 0 2px 0 #d5c6b2;
 }
 
 body[data-theme="monument"] .btn-icon,
-body[data-theme="monument"] .level-tile {
+body[data-theme="monument"] .level-tile,
+body[data-theme="monument"] .settings-pill {
     color: #3d352e;
 }
 
 body[data-theme="monument"] .btn-icon:hover:not(:disabled),
-body[data-theme="monument"] .level-tile:hover:not(:disabled) {
+body[data-theme="monument"] .level-tile:hover:not(:disabled),
+body[data-theme="monument"] .settings-pill:hover {
     background: #ffffff;
     border-color: var(--accent);
     filter: none;
@@ -759,19 +785,23 @@ body[data-theme="monument"] .player::before {
         radial-gradient(circle at 64% 26%, #faf6ef 0 11%, transparent 12%);
 }
 
-body[data-theme="monument"] #modal-overlay {
+body[data-theme="monument"] #modal-overlay,
+body[data-theme="monument"] #settings-modal-overlay {
     background: rgba(61, 53, 46, 0.45);
 }
 
-body[data-theme="monument"] #modal-content {
+body[data-theme="monument"] #modal-content,
+body[data-theme="monument"] #settings-modal-content {
     border-color: var(--panel-border);
     box-shadow: 0 20px 40px rgba(61, 53, 46, 0.22), 0 4px 0 #d5c6b2;
 }
 
-body[data-theme="monument"] #modal-title { color: #3d352e; }
+body[data-theme="monument"] #modal-title,
+body[data-theme="monument"] #settings-title { color: #3d352e; }
 body[data-theme="monument"] #modal-message { color: #6b5e52; }
 
-body[data-theme="monument"] #modal-btn {
+body[data-theme="monument"] #modal-btn,
+body[data-theme="monument"] #settings-close-btn {
     box-shadow: 0 4px 0 var(--crate-line);
 }
 

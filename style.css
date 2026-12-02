@@ -79,7 +79,7 @@ body,
     cursor: not-allowed;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 640px) {
     #top-right-controls,
     #home-btn {
         width: var(--corner-btn-w, auto);
@@ -88,6 +88,58 @@ body,
     #top-right-controls > button {
         width: 100%;
     }
+}
+
+/* =========================================================
+   SETTINGS MODAL
+   ========================================================= */
+#settings-modal-overlay {
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: opacity 0.3s ease;
+}
+
+#settings-modal-content {
+    background: linear-gradient(180deg, var(--modal-top), var(--modal-bottom));
+    border: 1px solid var(--accent-border);
+    box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.8), 0 0 40px -10px var(--accent-soft);
+}
+
+#settings-close-btn {
+    background: var(--modal-btn-bg);
+    color: var(--modal-btn-text);
+    box-shadow: 0 8px 20px -6px var(--accent-soft), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    transition: transform 0.15s ease, filter 0.15s ease;
+    cursor: pointer;
+}
+
+#settings-close-btn:hover { filter: brightness(1.08); }
+#settings-close-btn:active { transform: scale(0.97); }
+
+.settings-row {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    color: var(--text-main);
+}
+
+.settings-pill {
+    min-width: 96px;
+    min-height: 36px;
+    background: linear-gradient(180deg, var(--btn-top), var(--btn-bottom));
+    border: 1px solid var(--panel-border);
+    color: var(--text-main);
+    box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition: transform 0.15s ease, filter 0.15s ease, border-color 0.15s ease;
+    cursor: pointer;
+}
+
+.settings-pill:hover {
+    filter: brightness(1.15);
+    border-color: var(--accent-border);
+}
+
+.settings-pill:active {
+    transform: scale(0.94);
 }
 
 /* =========================================================
@@ -281,7 +333,7 @@ body,
 }
 
 /* =========================================================
-   PLAYER-ONLY TELEPORTER PADS
+   TELEPORTER PADS
    ========================================================= */
 @keyframes teleport-ring-spin {
     0%   { transform: scale(0.92) rotate(0deg); }
@@ -436,6 +488,7 @@ body,
     color: var(--modal-btn-text);
     box-shadow: 0 8px 20px -6px var(--accent-soft), inset 0 1px 0 rgba(255, 255, 255, 0.4);
     transition: transform 0.15s ease, filter 0.15s ease;
+    cursor: pointer;
 }
 
 #modal-btn:hover { filter: brightness(1.08); }
@@ -596,7 +649,7 @@ kbd {
 }
 
 /* =========================================================
-   BOSS LEVELS (20, 40, 60, ...)
+   BOSS LEVELS
    ========================================================= */
 .badge-boss {
     background: linear-gradient(180deg, rgba(244, 63, 94, 0.25), rgba(225, 29, 72, 0.18));
@@ -673,7 +726,7 @@ body.boss-level #undo-btn {
 }
 
 /* =========================================================
-   PAUSE OVERLAY & BOARD OBSCURATION (LEVEL 11+)
+   PAUSE OVERLAY & BOARD OBSCURATION
    ========================================================= */
 #board-wrapper {
     border-radius: 20px;
