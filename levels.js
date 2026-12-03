@@ -700,7 +700,7 @@ const levels = [
             { a: { room: 0, x: 2, y: 6 }, b: { room: 1, x: 3, y: 0 } }
         ],
         traps: [
-            { room: 1, x: 3, y: 1, walls: [[1, 2], [2, 3]] }
+            { room: 1, x: 3, y: 1, walls: [[1, 1], [1, 2], [1, 3], [2, 3]] }
         ]
     },
     // Level 41
@@ -1378,7 +1378,7 @@ const levels = [
             "##########"
         ],
         traps: [
-            { x: 5, y: 5, walls: [[5, 4]] }
+            { x: 5, y: 5, walls: [[4, 4], [5, 4]] }
         ]
     },
     // Level 81
@@ -1736,7 +1736,7 @@ const levels = [
             "############"
         ],
         traps: [
-            { x: 9, y: 1, walls: [[7, 2], [4, 1]] }
+            { x: 9, y: 1, walls: [[5, 1], [4, 1], [2, 1], [1, 1]] }
         ]
     },
     // Level 101 [TELEPORT]
@@ -2068,7 +2068,7 @@ const levels = [
             { a: { room: 0, x: 5, y: 7 }, b: { room: 1, x: 2, y: 0 } }
         ]
     },
-    // Level 120 [MULTI-ROOM] [BOSS] [FOG] [TRAP]
+    // Level 120 [MULTI-ROOM] [BOSS] [TRAP]
     {
         minPushes: 22,
         score: 74,
@@ -2077,9 +2077,9 @@ const levels = [
                 "#########",
                 "#  .    #",
                 "# # # # #",
-                "#       #",
+                "#X      #",
                 "# #.# # #",
-                "#  X    #",
+                "#       #",
                 "###S#####"
             ],
             [
@@ -2095,9 +2095,8 @@ const levels = [
         links: [
             { a: { room: 0, x: 3, y: 6 }, b: { room: 1, x: 5, y: 0 } }
         ],
-        fog: true,
         traps: [
-            { room: 0, x: 3, y: 5, walls: [[3, 2]] }
+            { room: 0, x: 1, y: 3, walls: [[3, 2], [5, 2]] }
         ]
     },
     // Level 121 [TELEPORT]
@@ -2824,7 +2823,7 @@ const levels = [
             [
                 "#######",
                 "#  @ .#",
-                "WX  * #",
+                "W  X* #",
                 "#  .  #",
                 "#     #",
                 "#######"
@@ -2835,7 +2834,7 @@ const levels = [
         ],
         fog: true,
         traps: [
-            { room: 1, x: 1, y: 2, walls: [[4, 3], [1, 1]] }
+            { room: 1, x: 3, y: 2, walls: [[4, 3], [4, 1]] }
         ]
     },
     // Level 161
@@ -3187,16 +3186,16 @@ const levels = [
         minPushes: 19,
         score: 80,
         map: [
-            "########",
-            "# @#   #",
-            "#  #X$ #",
-            "# * $  #",
-            "#. #.  #",
-            "########"
+            "#########",
+            "# @#    #",
+            "#  # $X #",
+            "# * $   #",
+            "#. #.   #",
+            "#########"
         ],
         fog: true,
         traps: [
-            { x: 4, y: 2, walls: [[6, 3], [5, 4]] }
+            { x: 6, y: 2, walls: [[6, 3], [5, 4]] }
         ]
     },
     // Level 181 [TELEPORT]
@@ -3559,7 +3558,7 @@ const levels = [
             { a: { room: 0, x: 2, y: 5 }, b: { room: 1, x: 5, y: 0 } }
         ],
         traps: [
-            { room: 1, x: 5, y: 2, walls: [[6, 4], [4, 5]] }
+            { room: 1, x: 5, y: 2, walls: [[6, 3], [6, 4], [6, 5]] }
         ]
     },
     // Level 201 [PLATE]
@@ -3882,8 +3881,8 @@ const levels = [
             [
                 "#########",
                 "#####   #",
-                "##### .XE",
-                "#####   #",
+                "##### . E",
+                "##### X #",
                 "# . .   #",
                 "#########"
             ]
@@ -3893,7 +3892,7 @@ const levels = [
         ],
         fog: true,
         traps: [
-            { room: 1, x: 7, y: 2, walls: [[1, 4]] }
+            { room: 1, x: 6, y: 3, walls: [[5, 4]] }
         ]
     },
     // Level 221 [PLATE]
@@ -5368,7 +5367,7 @@ const levels = [
             "#########"
         ],
         traps: [
-            { x: 5, y: 3, walls: [[7, 4], [6, 1]] }
+            { x: 5, y: 3, walls: [[7, 4], [5, 4]] }
         ]
     }
 ];
