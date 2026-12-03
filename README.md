@@ -46,3 +46,11 @@ Open `index.html` in any modern browser. An internet connection is required to l
 ## License
 
 Released under the AGPL-3.0 license. See [LICENSE](LICENSE) for details.
+
+## Credits and support
+
+Sokonova is open source and free to play. It was built with creativity, a fair share of frustration whenever things refused to work, real satisfaction when they finally did and, of course, a lot of fun along the way.
+
+If it gave you a fun challenge and you'd like to buy me a coffee, you can do it via [PayPal](https://paypal.me/commurciv).
+
+Thank you.

@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-03
+- Hit 400 levels (v4.0.0)
+- Board now show text instead of icon when game is paused
 - Add fog and traps on boss levels
 
 ## 2026-12-02
