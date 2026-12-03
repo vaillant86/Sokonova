@@ -151,6 +151,8 @@ let roomSpawnedWalls = [];       // Per-room Set("x,y") of walls spawned by trap
 let roomFreshSpawnedWalls = [];  // Per-room Set("x,y") for one-shot spawn animation
 let roomAlertWalls = [];         // Per-room Set("x,y") for fog alert pulse on visited tiles
 let roomVisited = [];            // Per-room Set("x,y") of explored tiles when fog is active
+let fogCanvasEl = null;          // Reusable overlay <canvas> for smooth fog rendering
+let fogMaskCanvasEl = null;      // Reusable offscreen <canvas> for fog mask composition
 
 // Undo state
 let moveHistory = [];
@@ -252,7 +254,7 @@ function t(key, vars = {}) {
     let str = dict[key] !== undefined ? dict[key] : (fallback[key] !== undefined ? fallback[key] : key);
 
     for (const [k, v] of Object.entries(vars)) {
-        str = str.replace(new RegExp(`\{${k}\}`, 'g'), String(v));
+        str = str.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
     }
     return str;
 }
@@ -405,6 +407,10 @@ function applyTheme(index) {
 
     if (UI.optThemeValue) UI.optThemeValue.innerText = theme.label.toUpperCase();
     updateThemeTooltip();
+
+    if (gameStarted && levelHasFog) {
+        renderFogCanvas();
+    }
 
     try {
         localStorage.setItem(THEME_STORAGE_KEY, theme.id);
@@ -914,6 +920,7 @@ function triggerTrapAt(roomIdx, x, y, sessionAtMove) {
         const outsideImmediateSight = (activeRoom !== roomIdx) || (Math.abs(wx - player.x) + Math.abs(wy - player.y) > 2);
         if (levelHasFog && visitedSet && visitedSet.has(key) && outsideImmediateSight && alertSet) {
             alertSet.add(key);
+            renderFogCanvas();
             setTimeout(() => {
                 if (sessionAtMove !== levelSessionId) return;
                 alertSet.delete(key);
@@ -1142,7 +1149,7 @@ function loadLevel(index) {
 }
 
 /* =========================================================
-   BOARD SIZING & RENDERING
+   BOARD SIZING, FOG CANVAS & RENDERING
    ========================================================= */
 
 function applyBoardGridDimensions() {
@@ -1178,6 +1185,215 @@ function updateCellSize() {
         const exactBoardWidth = cols * size + boardPad;
         UI.hudControls.style.setProperty('--board-w', `${exactBoardWidth}px`);
     }
+
+    if (gameStarted && levelHasFog) {
+        renderFogCanvas();
+    }
+}
+
+function ensureFogCanvas() {
+    if (!UI.boardEl) return null;
+    if (!fogCanvasEl) {
+        fogCanvasEl = document.createElement('canvas');
+        fogCanvasEl.id = 'fog-canvas';
+        fogCanvasEl.className = 'fog-canvas-hidden';
+    }
+    if (fogCanvasEl.parentElement !== UI.boardEl) {
+        UI.boardEl.appendChild(fogCanvasEl);
+    }
+    return fogCanvasEl;
+}
+
+function getCellPixelSize() {
+    if (!UI.boardEl) return 36;
+    const inlineVal = parseFloat(UI.boardEl.style.getPropertyValue('--cell'));
+    if (!isNaN(inlineVal) && inlineVal > 0) return inlineVal;
+    const computedVal = parseFloat(getComputedStyle(UI.boardEl).getPropertyValue('--cell'));
+    return (!isNaN(computedVal) && computedVal > 0) ? computedVal : 36;
+}
+
+function readThemeFogConfig() {
+    const styles = getComputedStyle(document.body);
+    const fogColor = styles.getPropertyValue('--fog-bg').trim() || '#060f0c';
+
+    const unseenRaw = parseFloat(styles.getPropertyValue('--fog-unseen-alpha'));
+    const unseenAlpha = !isNaN(unseenRaw) ? Math.max(0, Math.min(1, unseenRaw)) : 0.95;
+
+    const dimRaw = parseFloat(styles.getPropertyValue('--fog-dim-alpha'));
+    const dimAlpha = !isNaN(dimRaw) ? Math.max(0, Math.min(1, dimRaw)) : 0.56;
+
+    const softRaw = parseFloat(styles.getPropertyValue('--fog-softness'));
+    const softness = !isNaN(softRaw) ? Math.max(0.05, Math.min(0.95, softRaw)) : 0.45;
+
+    const blurRaw = parseFloat(styles.getPropertyValue('--fog-blur'));
+    const blurPx = !isNaN(blurRaw) ? Math.max(0, blurRaw) : 5;
+
+    const ringStrokeRaw = styles.getPropertyValue('--fog-ring-stroke').trim();
+    const ringStroke = (ringStrokeRaw && ringStrokeRaw !== 'transparent' && ringStrokeRaw !== 'none')
+        ? ringStrokeRaw
+        : null;
+
+    return {
+        fogColor,
+        unseenAlpha,
+        dimAlpha,
+        softness,
+        blurPx,
+        ringStroke
+    };
+}
+
+function renderFogCanvas() {
+    const fogCanvas = ensureFogCanvas();
+    if (!fogCanvas) return;
+
+    if (!levelHasFog || !grid.length || !grid[0].length) {
+        fogCanvas.classList.add('fog-canvas-hidden');
+        const ctx = fogCanvas.getContext('2d');
+        if (ctx) ctx.clearRect(0, 0, fogCanvas.width, fogCanvas.height);
+        return;
+    }
+
+    const cols = grid[0].length;
+    const rows = grid.length;
+    const cellSize = getCellPixelSize();
+    const width = Math.max(1, Math.round(cols * cellSize));
+    const height = Math.max(1, Math.round(rows * cellSize));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const targetW = Math.max(1, Math.round(width * dpr));
+    const targetH = Math.max(1, Math.round(height * dpr));
+    if (fogCanvas.width !== targetW || fogCanvas.height !== targetH) {
+        fogCanvas.width = targetW;
+        fogCanvas.height = targetH;
+    }
+    fogCanvas.style.width = `${width}px`;
+    fogCanvas.style.height = `${height}px`;
+
+    const ctx = fogCanvas.getContext('2d');
+    if (!ctx) return;
+
+    const cfg = readThemeFogConfig();
+    const visitedSet = roomVisited[activeRoom] || new Set();
+    const alertWallsSet = roomAlertWalls[activeRoom] || new Set();
+
+    // Offscreen mask with outer padding so blur never fades the outer board perimeter
+    const pad = Math.ceil(cfg.blurPx * 2) + 4;
+    const maskLogicalW = width + pad * 2;
+    const maskLogicalH = height + pad * 2;
+    const maskTargetW = Math.max(1, Math.round(maskLogicalW * dpr));
+    const maskTargetH = Math.max(1, Math.round(maskLogicalH * dpr));
+
+    if (!fogMaskCanvasEl) {
+        fogMaskCanvasEl = document.createElement('canvas');
+    }
+    if (fogMaskCanvasEl.width !== maskTargetW || fogMaskCanvasEl.height !== maskTargetH) {
+        fogMaskCanvasEl.width = maskTargetW;
+        fogMaskCanvasEl.height = maskTargetH;
+    }
+
+    const mctx = fogMaskCanvasEl.getContext('2d');
+    if (!mctx) return;
+
+    mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    mctx.clearRect(0, 0, maskLogicalW, maskLogicalH);
+
+    // 1. Base layer for unseen cells (covers entire padded mask uniformly)
+    mctx.save();
+    mctx.globalAlpha = cfg.unseenAlpha;
+    mctx.fillStyle = cfg.fogColor;
+    mctx.fillRect(0, 0, maskLogicalW, maskLogicalH);
+    mctx.restore();
+
+    // 2. Replace explored cells with softer dim veil
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+            if (!visitedSet.has(`${x},${y}`)) continue;
+            const cx = pad + x * cellSize;
+            const cy = pad + y * cellSize;
+            mctx.clearRect(cx, cy, cellSize + 0.5, cellSize + 0.5);
+            if (cfg.dimAlpha > 0) {
+                mctx.save();
+                mctx.globalAlpha = cfg.dimAlpha;
+                mctx.fillStyle = cfg.fogColor;
+                mctx.fillRect(cx, cy, cellSize + 0.5, cellSize + 0.5);
+                mctx.restore();
+            }
+        }
+    }
+
+    // 3. Radial visibility cutout around player (same ~2-tile effective sight radius)
+    const px = pad + (player.x + 0.5) * cellSize;
+    const py = pad + (player.y + 0.5) * cellSize;
+    const sightRadius = cellSize * 2.35;
+    const innerRadius = sightRadius * Math.max(0.15, 1 - cfg.softness);
+
+    mctx.save();
+    mctx.globalCompositeOperation = 'destination-out';
+    const grad = mctx.createRadialGradient(px, py, innerRadius, px, py, sightRadius);
+    grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    mctx.fillStyle = grad;
+    mctx.beginPath();
+    mctx.arc(px, py, sightRadius, 0, Math.PI * 2);
+    mctx.fill();
+    mctx.restore();
+
+    // 4. Temporary visibility opening on visited tiles when a trap spawns a wall out of sight
+    if (alertWallsSet.size > 0) {
+        mctx.save();
+        mctx.globalCompositeOperation = 'destination-out';
+        for (const key of alertWallsSet) {
+            const [ax, ay] = key.split(',').map(Number);
+            if (!isNaN(ax) && !isNaN(ay)) {
+                const wx = pad + (ax + 0.5) * cellSize;
+                const wy = pad + (ay + 0.5) * cellSize;
+                const alertGrad = mctx.createRadialGradient(wx, wy, cellSize * 0.25, wx, wy, cellSize * 0.85);
+                alertGrad.addColorStop(0, 'rgba(0, 0, 0, 0.96)');
+                alertGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                mctx.fillStyle = alertGrad;
+                mctx.beginPath();
+                mctx.arc(wx, wy, cellSize * 0.85, 0, Math.PI * 2);
+                mctx.fill();
+            }
+        }
+        mctx.restore();
+    }
+
+    // 5. Composite onto visible fog canvas with theme-specific blur
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.save();
+    if (cfg.blurPx > 0 && 'filter' in ctx) {
+        ctx.filter = `blur(${cfg.blurPx}px)`;
+    }
+    ctx.drawImage(
+        fogMaskCanvasEl,
+        0,
+        0,
+        maskTargetW,
+        maskTargetH,
+        -pad,
+        -pad,
+        maskLogicalW,
+        maskLogicalH
+    );
+    ctx.restore();
+
+    // 6. Optional subtle theme rim (e.g. Sci-Fi scanner perimeter)
+    if (cfg.ringStroke) {
+        const localPx = (player.x + 0.5) * cellSize;
+        const localPy = (player.y + 0.5) * cellSize;
+        ctx.save();
+        ctx.strokeStyle = cfg.ringStroke;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(localPx, localPy, sightRadius * 0.9, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    fogCanvas.classList.remove('fog-canvas-hidden');
 }
 
 function render(withRoomTransition = false) {
@@ -1197,7 +1413,6 @@ function render(withRoomTransition = false) {
     const spawnedSet = roomSpawnedWalls[activeRoom] || new Set();
     const freshSpawnedSet = roomFreshSpawnedWalls[activeRoom] || new Set();
     const alertWallsSet = roomAlertWalls[activeRoom] || new Set();
-    const visitedSet = roomVisited[activeRoom] || new Set();
     const plateActive = isPlatePressed();
     const doorOpened = isDoorOpen();
 
@@ -1270,16 +1485,11 @@ function render(withRoomTransition = false) {
                 }
             }
 
-            if (levelHasFog) {
-                const dist = Math.abs(x - player.x) + Math.abs(y - player.y);
-                if (dist > 2) {
-                    cell.classList.add(visitedSet.has(key) ? 'fog-dimmed' : 'fog-hidden');
-                }
-            }
-
             UI.boardEl.appendChild(cell);
         }
     }
+
+    renderFogCanvas();
 }
 
 /* =========================================================

@@ -44,7 +44,11 @@
     --ambient-door: #f87171;
     --ambient-plate: #fbbf24;
     --fog-bg: #060f0c;
-    --fog-dim-filter: brightness(0.42) saturate(0.45);
+    --fog-unseen-alpha: 0.95;
+    --fog-dim-alpha: 0.56;
+    --fog-softness: 0.45;
+    --fog-blur: 5px;
+    --fog-ring-stroke: transparent;
     --cell: clamp(24px, min(7vw, 6.5vh), 56px);
 }
 
@@ -93,7 +97,11 @@ body[data-theme="scifi"] {
     --ambient-door: #fb7185;
     --ambient-plate: #38bdf8;
     --fog-bg: #03060d;
-    --fog-dim-filter: brightness(0.40) saturate(0.50);
+    --fog-unseen-alpha: 0.95;
+    --fog-dim-alpha: 0.58;
+    --fog-softness: 0.48;
+    --fog-blur: 6px;
+    --fog-ring-stroke: rgba(56, 189, 248, 0.24);
 }
 
 body[data-theme="scifi"] #game-board {
@@ -276,7 +284,11 @@ body[data-theme="arcade"] {
     --ambient-door: #f87171;
     --ambient-plate: #facc15;
     --fog-bg: #090d16;
-    --fog-dim-filter: brightness(0.42) saturate(0.45);
+    --fog-unseen-alpha: 0.96;
+    --fog-dim-alpha: 0.56;
+    --fog-softness: 0.12;
+    --fog-blur: 0px;
+    --fog-ring-stroke: transparent;
 }
 
 body[data-theme="arcade"],
@@ -586,8 +598,12 @@ body[data-theme="monument"] {
     --ambient-teleport: #6d4f8a;
     --ambient-door: #b8442e;
     --ambient-plate: #357365;
-    --fog-bg: #cbbba4;
-    --fog-dim-filter: brightness(0.74) sepia(0.24) contrast(0.92);
+    --fog-bg: #6e6051;
+    --fog-unseen-alpha: 0.97;
+    --fog-dim-alpha: 0.48;
+    --fog-softness: 0.42;
+    --fog-blur: 5px;
+    --fog-ring-stroke: transparent;
 }
 
 body[data-theme="monument"],

@@ -655,17 +655,20 @@ const levels = [
             "##########"
         ]
     },
-    // Level 40 [BOSS]
+    // Level 40 [BOSS] [TRAP]
     {
-        minPushes: 15,
+        minPushes: 13,
         score: 58,
         map: [
             "#######",
             "# . . #",
             "# $ $.#",
             "# $#$@#",
-            "#   . #",
+            "#  X. #",
             "#######"
+        ],
+        traps: [
+            { x: 3, y: 4, walls: [[1, 1]] }
         ]
     },
     // Level 41 [PLATE]
@@ -976,7 +979,7 @@ const levels = [
             { a: { room: 0, x: 3, y: 0 }, b: { room: 1, x: 4, y: 5 } }
         ]
     },
-    // Level 60 [MULTI-ROOM] [BOSS]
+    // Level 60 [MULTI-ROOM] [BOSS] [FOG]
     {
         minPushes: 16,
         score: 59,
@@ -1002,7 +1005,8 @@ const levels = [
         ],
         links: [
             { a: { room: 0, x: 2, y: 6 }, b: { room: 1, x: 3, y: 0 } }
-        ]
+        ],
+        fog: true
     },
     // Level 61 [PLATE]
     {
@@ -1351,18 +1355,21 @@ const levels = [
             "##########"
         ]
     },
-    // Level 80 [PLATE] [BOSS]
+    // Level 80 [PLATE] [BOSS] [TRAP]
     {
-        minPushes: 14,
+        minPushes: 12,
         score: 63,
         map: [
             "#########",
             "#  #  . #",
             "#. #@$  #",
             "#  # .$_#",
-            "#  D $$.#",
+            "#  DX$$.#",
             "#  #    #",
             "#########"
+        ],
+        traps: [
+            { x: 4, y: 4, walls: [[7, 2], [4, 5]] }
         ]
     },
     // Level 81 [TELEPORT]
@@ -1714,14 +1721,14 @@ const levels = [
             { a: { room: 0, x: 0, y: 2 }, b: { room: 1, x: 8, y: 2 } }
         ]
     },
-    // Level 100 [MULTI-ROOM] [BOSS]
+    // Level 100 [MULTI-ROOM] [BOSS] [TRAP]
     {
         minPushes: 20,
         score: 65,
         rooms: [
             [
                 "########",
-                "#   .  #",
+                "#  X.  #",
                 "#.  ####",
                 "#   ####",
                 "# @ ####",
@@ -1738,6 +1745,9 @@ const levels = [
         ],
         links: [
             { a: { room: 0, x: 2, y: 5 }, b: { room: 1, x: 3, y: 0 } }
+        ],
+        traps: [
+            { room: 0, x: 3, y: 1, walls: [[2, 3], [3, 4]] }
         ]
     },
     // Level 101 [PLATE]
@@ -2078,7 +2088,7 @@ const levels = [
             "#########"
         ]
     },
-    // Level 120 [PLATE] [BOSS]
+    // Level 120 [PLATE] [BOSS] [FOG] [TRAP]
     {
         minPushes: 19,
         score: 67,
@@ -2088,9 +2098,13 @@ const levels = [
             "# $_$.#  #",
             "#  $  # .#",
             "#     #  #",
-            "# $   D  #",
+            "# $  XD  #",
             "#  . .#  #",
             "##########"
+        ],
+        fog: true,
+        traps: [
+            { x: 5, y: 5, walls: [[1, 6], [3, 5]] }
         ]
     },
     // Level 121
@@ -2803,9 +2817,9 @@ const levels = [
             "##########"
         ]
     },
-    // Level 160 [MULTI-ROOM] [BOSS]
+    // Level 160 [MULTI-ROOM] [BOSS] [FOG] [TRAP]
     {
-        minPushes: 22,
+        minPushes: 18,
         score: 74,
         rooms: [
             [
@@ -2819,7 +2833,7 @@ const levels = [
             ],
             [
                 "#####N###",
-                "#  $   .#",
+                "#  $ X .#",
                 "# #$# # #",
                 "# .     #",
                 "# #$# $ #",
@@ -2829,6 +2843,10 @@ const levels = [
         ],
         links: [
             { a: { room: 0, x: 3, y: 6 }, b: { room: 1, x: 5, y: 0 } }
+        ],
+        fog: true,
+        traps: [
+            { room: 1, x: 5, y: 1, walls: [[7, 5]] }
         ]
     },
     // Level 161 [PLATE]
@@ -3161,14 +3179,14 @@ const levels = [
             "##########"
         ]
     },
-    // Level 180 [MULTI-ROOM] [BOSS]
+    // Level 180 [MULTI-ROOM] [BOSS] [FOG] [TRAP]
     {
-        minPushes: 21,
+        minPushes: 17,
         score: 75,
         rooms: [
             [
                 "#######",
-                "#+$  .#",
+                "#+$X .#",
                 "W$$$  #",
                 "#  *  #",
                 "#     #",
@@ -3185,6 +3203,10 @@ const levels = [
         ],
         links: [
             { a: { room: 0, x: 0, y: 2 }, b: { room: 1, x: 7, y: 2 } }
+        ],
+        fog: true,
+        traps: [
+            { room: 0, x: 3, y: 1, walls: [[1, 3], [5, 3]] }
         ]
     },
     // Level 181 [PLATE]
@@ -3538,9 +3560,9 @@ const levels = [
             "############"
         ]
     },
-    // Level 200 [MULTI-ROOM] [BOSS]
+    // Level 200 [MULTI-ROOM] [BOSS] [TRAP]
     {
-        minPushes: 22,
+        minPushes: 20,
         score: 76,
         rooms: [
             [
@@ -3549,7 +3571,7 @@ const levels = [
                 "# # #   #",
                 "#     . #",
                 "# #$# # #",
-                "W $+$ $ #",
+                "WX$+$ $ #",
                 "#       #",
                 "#########"
             ],
@@ -3566,6 +3588,9 @@ const levels = [
         ],
         links: [
             { a: { room: 0, x: 0, y: 5 }, b: { room: 1, x: 6, y: 5 } }
+        ],
+        traps: [
+            { room: 0, x: 1, y: 5, walls: [[3, 1], [5, 6]] }
         ]
     },
     // Level 201
@@ -3861,7 +3886,7 @@ const levels = [
             { a: { room: 0, x: 8, y: 3 }, b: { room: 1, x: 0, y: 3 } }
         ]
     },
-    // Level 220 [MULTI-ROOM] [BOSS]
+    // Level 220 [MULTI-ROOM] [BOSS] [FOG] [TRAP]
     {
         minPushes: 21,
         score: 78,
@@ -3878,7 +3903,7 @@ const levels = [
             [
                 "#######",
                 "#  @ .#",
-                "W   * #",
+                "WX  * #",
                 "#  .  #",
                 "#     #",
                 "#######"
@@ -3886,6 +3911,10 @@ const levels = [
         ],
         links: [
             { a: { room: 0, x: 7, y: 4 }, b: { room: 1, x: 0, y: 2 } }
+        ],
+        fog: true,
+        traps: [
+            { room: 1, x: 1, y: 2, walls: [[1, 1]] }
         ]
     },
     // Level 221 [TELEPORT]
@@ -4188,17 +4217,21 @@ const levels = [
             "########"
         ]
     },
-    // Level 240 [BOSS]
+    // Level 240 [BOSS] [FOG] [TRAP]
     {
-        minPushes: 19,
+        minPushes: 17,
         score: 80,
         map: [
             "########",
             "# @#   #",
             "#  # $ #",
-            "# * $  #",
+            "# *X$  #",
             "#. #.  #",
             "########"
+        ],
+        fog: true,
+        traps: [
+            { x: 3, y: 3, walls: [[5, 4]] }
         ]
     },
     // Level 241 [PLATE]
@@ -4530,7 +4563,7 @@ const levels = [
             "#########"
         ]
     },
-    // Level 260 [MULTI-ROOM] [BOSS]
+    // Level 260 [MULTI-ROOM] [BOSS] [FOG]
     {
         minPushes: 25,
         score: 81,
@@ -4556,7 +4589,8 @@ const levels = [
         ],
         links: [
             { a: { room: 0, x: 4, y: 0 }, b: { room: 1, x: 4, y: 6 } }
-        ]
+        ],
+        fog: true
     },
     // Level 261 [PLATE]
     {
@@ -4858,7 +4892,7 @@ const levels = [
             "########"
         ]
     },
-    // Level 280 [MULTI-ROOM] [BOSS]
+    // Level 280 [MULTI-ROOM] [BOSS] [FOG]
     {
         minPushes: 23,
         score: 85,
@@ -4884,7 +4918,8 @@ const levels = [
         ],
         links: [
             { a: { room: 0, x: 4, y: 7 }, b: { room: 1, x: 3, y: 0 } }
-        ]
+        ],
+        fog: true
     },
     // Level 281 [TELEPORT]
     {
@@ -5179,9 +5214,9 @@ const levels = [
             "##########"
         ]
     },
-    // Level 300 [MULTI-ROOM] [BOSS]
+    // Level 300 [MULTI-ROOM] [BOSS] [TRAP]
     {
-        minPushes: 28,
+        minPushes: 26,
         score: 87,
         rooms: [
             [
@@ -5198,12 +5233,15 @@ const levels = [
                 "#####   #",
                 "##### . E",
                 "#####   #",
-                "# . .   #",
+                "# .X.   #",
                 "#########"
             ]
         ],
         links: [
             { a: { room: 0, x: 0, y: 3 }, b: { room: 1, x: 8, y: 2 } }
+        ],
+        traps: [
+            { room: 1, x: 3, y: 4, walls: [[5, 1]] }
         ]
     },
     // Level 301 [PLATE]
@@ -5953,7 +5991,7 @@ const levels = [
             "##########"
         ]
     },
-    // Level 340 [MULTI-ROOM] [BOSS]
+    // Level 340 [MULTI-ROOM] [BOSS] [FOG]
     {
         minPushes: 26,
         score: 91,
@@ -5980,7 +6018,8 @@ const levels = [
         ],
         links: [
             { a: { room: 0, x: 4, y: 6 }, b: { room: 1, x: 3, y: 0 } }
-        ]
+        ],
+        fog: true
     },
     // Level 341
     {
@@ -6354,7 +6393,7 @@ const levels = [
             { a: { room: 0, x: 2, y: 5 }, b: { room: 1, x: 5, y: 0 } }
         ]
     },
-    // Level 360 [MULTI-ROOM] [BOSS]
+    // Level 360 [MULTI-ROOM] [BOSS] [FOG]
     {
         minPushes: 28,
         score: 92,
@@ -6382,7 +6421,8 @@ const levels = [
         ],
         links: [
             { a: { room: 0, x: 0, y: 3 }, b: { room: 1, x: 6, y: 2 } }
-        ]
+        ],
+        fog: true
     },
     // Level 361 [TELEPORT]
     {
@@ -7080,7 +7120,7 @@ const levels = [
             "##########"
         ]
     },
-    // Level 400 [PLATE] [BOSS]
+    // Level 400 [PLATE] [BOSS] [FOG]
     {
         minPushes: 18,
         score: 98,
@@ -7092,6 +7132,7 @@ const levels = [
             "#_ $# . #",
             "#.$+#   #",
             "#########"
-        ]
+        ],
+        fog: true
     }
 ];
