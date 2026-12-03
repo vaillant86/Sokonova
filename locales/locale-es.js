@@ -20,6 +20,7 @@ window.SOKONOVA_LOCALES.es = {
     levelCompleteTitle: '¡Nivel completado!',
     levelLabel: 'Nivel {n}',
     modalOk: 'OK',
+    pausedOverlay: 'En pausa...',
     pauseTitle: 'Pausar partida',
     pauseUntimedTitle: 'Pausa disponible desde el nivel 11',
     pressAnyKey: 'Pulsa cualquier tecla para empezar',

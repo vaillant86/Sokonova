@@ -101,6 +101,7 @@ const UI = {
     boardWrapper: document.getElementById('board-wrapper'),
     boardEl: document.getElementById('game-board'),
     pauseOverlay: document.getElementById('pause-overlay'),
+    pauseOverlayText: document.getElementById('pause-overlay-text'),
     hintBox: document.getElementById('hint-box'),
     hintKeyboard: document.getElementById('hint-keyboard'),
     hintTouch: document.getElementById('hint-touch'),
@@ -317,6 +318,8 @@ function applyLanguage(lang) {
         UI.restartBtn.title = t('restartTitle');
         UI.restartBtn.setAttribute('aria-label', t('restartTitle'));
     }
+
+    if (UI.pauseOverlayText) UI.pauseOverlayText.innerText = t('pausedOverlay');
 
     if (UI.startTouchText) UI.startTouchText.innerText = t('swipeToStart');
     if (UI.startKeyboardText) UI.startKeyboardText.innerText = t('pressAnyKey');

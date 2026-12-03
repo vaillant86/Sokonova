@@ -763,16 +763,13 @@ body.boss-level #undo-btn {
     pointer-events: auto;
 }
 
-.pause-icon {
-    width: 68px;
-    height: 68px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--accent-soft);
-    border: 1.5px solid var(--accent-border);
-    box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.55);
+.pause-label {
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: center;
+    opacity: 0.92;
 }
 
 /* =========================================================

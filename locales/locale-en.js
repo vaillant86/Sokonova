@@ -20,6 +20,7 @@ window.SOKONOVA_LOCALES.en = {
     levelCompleteTitle: 'Level complete!',
     levelLabel: 'Level {n}',
     modalOk: 'OK',
+    pausedOverlay: 'Paused...',
     pauseTitle: 'Pause game',
     pauseUntimedTitle: 'Pause available from level 11',
     pressAnyKey: 'Press any key to start',
