@@ -3,8 +3,8 @@
 /target/
 Cargo.toml
 Cargo.lock
-level_pool.json
-assemble.py
+*.json
+*.py
 
 # Backup
 *.bak

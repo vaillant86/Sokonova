@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-03
+- Add fog and traps on boss levels
+
 ## 2026-12-02
 - Hit 300 levels (v3.0.0)
 - New settings button for language, theme, audio and timer

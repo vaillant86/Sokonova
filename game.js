@@ -14,6 +14,7 @@
  * '_' / 'p' / 'P' = Pressure plate
  * 'D' / 'd'       = Door controlled by pressure plate
  * 'T' / 't'       = Player-only teleporter pad (paired)
+ * 'X' / 'x'       = Single-use trap trigger tile (spawns walls when stepped on)
  * 'N' / 'S' / 'E' / 'W' = Perimeter room gateway (multi-room levels)
  */
 
@@ -141,6 +142,14 @@ let door = null;             // { room, x, y }
 let playerDir = 'down';
 let pushCount = 0;
 let lastMove = null;
+
+// Boss modifiers state (Fog of War & Traps)
+let levelHasFog = false;
+let roomTraps = [];              // Per-room Map("x,y" -> { x, y, walls, triggered })
+let roomSpawnedWalls = [];       // Per-room Set("x,y") of walls spawned by traps
+let roomFreshSpawnedWalls = [];  // Per-room Set("x,y") for one-shot spawn animation
+let roomAlertWalls = [];         // Per-room Set("x,y") for fog alert pulse on visited tiles
+let roomVisited = [];            // Per-room Set("x,y") of explored tiles when fog is active
 
 // Undo state
 let moveHistory = [];
@@ -552,6 +561,9 @@ function playSound(type) {
             playFilteredTone(620, 280, 2000, 600, 0.09, 'triangle', 0.06, 0, 3);
         } else if (type === 'resume') {
             playFilteredTone(300, 660, 800, 2200, 0.09, 'triangle', 0.065, 0, 3);
+        } else if (type === 'trap') {
+            playFilteredTone(190, 58, 1200, 180, 0.22, 'sawtooth', 0.09, 0, 5);
+            playTone(110, 52, 0.24, 'triangle', 0.08, 0.02, 0.005);
         }
         return;
     }
@@ -592,6 +604,9 @@ function playSound(type) {
         } else if (type === 'resume') {
             playTone(392, 392, 0.04, 'square', 0.055, 0, 0.002);
             playTone(523, 523, 0.06, 'square', 0.06, 0.045, 0.002);
+        } else if (type === 'trap') {
+            playTone(220, 110, 0.06, 'square', 0.075, 0, 0.002);
+            playTone(130, 55, 0.14, 'square', 0.085, 0.055, 0.002);
         }
         return;
     }
@@ -629,6 +644,9 @@ function playSound(type) {
             playTone(440, 329.63, 0.12, 'sine', 0.065, 0, 0.015);
         } else if (type === 'resume') {
             playTone(329.63, 440, 0.12, 'sine', 0.065, 0, 0.015);
+        } else if (type === 'trap') {
+            playTone(165, 78, 0.22, 'sine', 0.10, 0, 0.01);
+            playTone(110, 62, 0.26, 'triangle', 0.07, 0.03, 0.012);
         }
         return;
     }
@@ -662,6 +680,9 @@ function playSound(type) {
         playTone(360, 240, 0.08, 'triangle', 0.075);
     } else if (type === 'resume') {
         playTone(240, 360, 0.08, 'triangle', 0.075);
+    } else if (type === 'trap') {
+        playTone(180, 68, 0.18, 'sawtooth', 0.08, 0, 0.005);
+        playTone(115, 55, 0.22, 'triangle', 0.095, 0.02, 0.008);
     }
 }
 
@@ -841,6 +862,66 @@ function updateRoomBadge() {
     }
 }
 
+function revealFogAround(roomIdx, cx, cy, radius = 2) {
+    if (!levelHasFog || !roomsGrid[roomIdx]) return;
+    const rGrid = roomsGrid[roomIdx];
+    const visited = roomVisited[roomIdx];
+    if (!visited) return;
+
+    for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+            if (Math.abs(dx) + Math.abs(dy) > radius) continue;
+            const nx = cx + dx;
+            const ny = cy + dy;
+            if (ny >= 0 && ny < rGrid.length && nx >= 0 && nx < rGrid[ny].length) {
+                visited.add(`${nx},${ny}`);
+            }
+        }
+    }
+}
+
+function triggerTrapAt(roomIdx, x, y, sessionAtMove) {
+    const trapsMap = roomTraps[roomIdx];
+    if (!trapsMap) return false;
+    const trap = trapsMap.get(`${x},${y}`);
+    if (!trap || trap.triggered) return false;
+
+    trap.triggered = true;
+    const rGrid = roomsGrid[roomIdx];
+    const spawnedSet = roomSpawnedWalls[roomIdx];
+    const freshSet = roomFreshSpawnedWalls[roomIdx];
+    const alertSet = roomAlertWalls[roomIdx];
+    const visitedSet = roomVisited[roomIdx];
+
+    for (const [wx, wy] of trap.walls) {
+        if (!rGrid || wy < 0 || wy >= rGrid.length || wx < 0 || wx >= rGrid[wy].length) continue;
+        if (rGrid[wy][wx] !== ' ') continue;
+
+        rGrid[wy][wx] = '#';
+        const key = `${wx},${wy}`;
+        if (spawnedSet) spawnedSet.add(key);
+        if (freshSet) {
+            freshSet.add(key);
+            setTimeout(() => {
+                if (sessionAtMove !== levelSessionId) return;
+                freshSet.delete(key);
+            }, 300);
+        }
+
+        const outsideImmediateSight = (activeRoom !== roomIdx) || (Math.abs(wx - player.x) + Math.abs(wy - player.y) > 2);
+        if (levelHasFog && visitedSet && visitedSet.has(key) && outsideImmediateSight && alertSet) {
+            alertSet.add(key);
+            setTimeout(() => {
+                if (sessionAtMove !== levelSessionId) return;
+                alertSet.delete(key);
+                render();
+            }, 950);
+        }
+    }
+
+    return true;
+}
+
 function updateLevelHint(index) {
     if (!UI.hintBox || !UI.hintKeyboard || !UI.hintTouch) return;
 
@@ -858,9 +939,10 @@ function updateLevelHint(index) {
         UI.hintBox.classList.remove('hidden');
         UI.hintKeyboard.innerHTML = t(keys[0]);
         UI.hintTouch.innerHTML = t(keys[1]);
-    } else {
-        UI.hintBox.classList.add('hidden');
+        return;
     }
+
+    UI.hintBox.classList.add('hidden');
 }
 
 function loadLevel(index) {
@@ -885,9 +967,15 @@ function loadLevel(index) {
     const levelNumber = index + 1;
     const boss = isBossLevel(levelNumber);
 
+    levelHasFog = Boolean(!Array.isArray(levelEntry) && levelEntry.fog);
     roomsGrid = [];
     roomPortals = rawRooms.map(() => new Map());
     roomTeleporters = rawRooms.map(() => new Map());
+    roomTraps = rawRooms.map(() => new Map());
+    roomSpawnedWalls = rawRooms.map(() => new Set());
+    roomFreshSpawnedWalls = rawRooms.map(() => new Set());
+    roomAlertWalls = rawRooms.map(() => new Set());
+    roomVisited = rawRooms.map(() => new Set());
     activeRoom = 0;
     plate = Array.isArray(levelEntry) ? null : normalizeCoord(levelEntry.plate, 0);
     door = Array.isArray(levelEntry) ? null : normalizeCoord(levelEntry.door, 0);
@@ -927,6 +1015,9 @@ function loadLevel(index) {
                 } else if (char === 'T' || char === 't') {
                     asciiTeleports.push({ room: r, x, y });
                     char = ' ';
+                } else if (char === 'X' || char === 'x') {
+                    roomTraps[r].set(`${x},${y}`, { x, y, walls: [], triggered: false });
+                    char = ' ';
                 } else if (char === '%') {
                     plate = { room: r, x, y };
                     activeRoom = r;
@@ -953,6 +1044,19 @@ function loadLevel(index) {
             rGrid.push(rowArray);
         }
         roomsGrid.push(rGrid);
+    }
+
+    const explicitTraps = (!Array.isArray(levelEntry) && Array.isArray(levelEntry.traps))
+        ? levelEntry.traps
+        : [];
+    for (const tr of explicitTraps) {
+        if (!tr || typeof tr.x !== 'number' || typeof tr.y !== 'number') continue;
+        const r = typeof tr.room === 'number' ? tr.room : 0;
+        if (!roomsGrid[r]) continue;
+        const walls = Array.isArray(tr.walls)
+            ? tr.walls.filter(w => Array.isArray(w) && w.length >= 2).map(w => [w[0], w[1]])
+            : [];
+        roomTraps[r].set(`${tr.x},${tr.y}`, { x: tr.x, y: tr.y, walls, triggered: false });
     }
 
     if (asciiTeleports.length === 2) {
@@ -1015,6 +1119,7 @@ function loadLevel(index) {
     }
 
     grid = roomsGrid[activeRoom];
+    revealFogAround(activeRoom, player.x, player.y, 2);
     applyBoardGridDimensions();
 
     document.body.classList.toggle('boss-level', boss);
@@ -1085,12 +1190,18 @@ function render(withRoomTransition = false) {
 
     const portalsMap = roomPortals[activeRoom] || new Map();
     const teleportersMap = roomTeleporters[activeRoom] || new Map();
+    const trapsMap = roomTraps[activeRoom] || new Map();
+    const spawnedSet = roomSpawnedWalls[activeRoom] || new Set();
+    const freshSpawnedSet = roomFreshSpawnedWalls[activeRoom] || new Set();
+    const alertWallsSet = roomAlertWalls[activeRoom] || new Set();
+    const visitedSet = roomVisited[activeRoom] || new Set();
     const plateActive = isPlatePressed();
     const doorOpened = isDoorOpen();
 
     for (let y = 0; y < grid.length; y++) {
         for (let x = 0; x < grid[y].length; x++) {
             const char = grid[y][x];
+            const key = `${x},${y}`;
             const cell = document.createElement('div');
             cell.className = 'cell';
 
@@ -1101,7 +1212,13 @@ function render(withRoomTransition = false) {
                 if (x > 0 && grid[y][x - 1] === '#') cell.classList.add('wall-left');
                 if (x < grid[y].length - 1 && grid[y][x + 1] === '#') cell.classList.add('wall-right');
 
-                const portal = portalsMap.get(`${x},${y}`);
+                if (spawnedSet.has(key)) {
+                    cell.classList.add('wall-spawned');
+                    if (freshSpawnedSet.has(key)) cell.classList.add('wall-spawned-new');
+                    if (alertWallsSet.has(key)) cell.classList.add('fog-wall-alert');
+                }
+
+                const portal = portalsMap.get(key);
                 if (portal) {
                     cell.classList.add('portal');
                     cell.dataset.arrow = portal.arrow;
@@ -1124,8 +1241,12 @@ function render(withRoomTransition = false) {
                 cell.classList.add('empty');
             }
 
-            if (teleportersMap.has(`${x},${y}`)) {
+            if (teleportersMap.has(key)) {
                 cell.classList.add('teleporter');
+            }
+            const trap = trapsMap.get(key);
+            if (trap) {
+                cell.classList.add('trap', trap.triggered ? 'trap-triggered' : 'trap-armed');
             }
             if (plate && plate.room === activeRoom && plate.x === x && plate.y === y) {
                 cell.classList.add('plate');
@@ -1143,6 +1264,13 @@ function render(withRoomTransition = false) {
                     cell.style.setProperty('--dx', lastMove.dx);
                     cell.style.setProperty('--dy', lastMove.dy);
                     cell.classList.add(lastMove.boxLanded && isMovedBox ? 'anim-box-lock' : 'anim-slide');
+                }
+            }
+
+            if (levelHasFog) {
+                const dist = Math.abs(x - player.x) + Math.abs(y - player.y);
+                if (dist > 2) {
+                    cell.classList.add(visitedSet.has(key) ? 'fog-dimmed' : 'fog-hidden');
                 }
             }
 
@@ -1412,6 +1540,16 @@ function applyStateTransition(tr) {
         playerDir = tr.arrivalDir;
     }
 
+    revealFogAround(tr.pDestRoom, tr.pDestX, tr.pDestY, 2);
+    revealFogAround(finalPRoom, finalPX, finalPY, 2);
+
+    let trapTriggered = triggerTrapAt(tr.pDestRoom, tr.pDestX, tr.pDestY, sessionAtMove);
+    if (teleported && (finalPRoom !== tr.pDestRoom || finalPX !== tr.pDestX || finalPY !== tr.pDestY)) {
+        if (triggerTrapAt(finalPRoom, finalPX, finalPY, sessionAtMove)) {
+            trapTriggered = true;
+        }
+    }
+
     const roomChanged = (prevRoom !== activeRoom);
     const nowDoorOpen = isDoorOpen();
     const boxLandedOnTarget = tr.pushedBox && (roomsGrid[tr.bDestRoom][tr.bDestY][tr.bDestX] === '*');
@@ -1449,6 +1587,12 @@ function applyStateTransition(tr) {
 
         render(roomChanged);
 
+        if (trapTriggered && UI.boardEl) {
+            UI.boardEl.classList.remove('board-trap-shake');
+            void UI.boardEl.offsetWidth;
+            UI.boardEl.classList.add('board-trap-shake');
+        }
+
         if (teleported && UI.boardEl) {
             const destCell = UI.boardEl.children[finalPY * grid[0].length + finalPX];
             if (destCell) {
@@ -1457,13 +1601,16 @@ function applyStateTransition(tr) {
             }
         }
 
+        if (trapTriggered) {
+            playSound('trap');
+        }
         if (boxLandedOnTarget) {
             playSound('target');
-        } else if (!teleported && tr.portalUsed) {
+        } else if (!trapTriggered && !teleported && tr.portalUsed) {
             playSound('portal');
-        } else if (!teleported && door && wasDoorOpen !== nowDoorOpen) {
+        } else if (!trapTriggered && !teleported && door && wasDoorOpen !== nowDoorOpen) {
             playSound(nowDoorOpen ? 'plateOn' : 'plateOff');
-        } else if (!teleported) {
+        } else if (!trapTriggered && !teleported) {
             playSound('move');
         }
 
