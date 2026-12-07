@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-07
+- Hit 500 levels (v.5.0.0
+- Remove every 'X' on levels (trap tiles are defined by coordinates)
+- New level generator engine
+
 ## 2026-12-03
 - Hit 400 levels (v4.0.0)
 - Board now show text instead of icon when game is paused
