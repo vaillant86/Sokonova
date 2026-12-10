@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-10
+- Split game engine in three separate files for a better maintenance
+
 ## 2026-12-07
 - Hit 500 levels (v.5.0.0
 - Remove every 'X' on levels (trap tiles are defined by coordinates)

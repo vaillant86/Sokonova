@@ -1,21 +1,7 @@
 /**
  * Sokonova - Version 3.0.0
- *
- * STANDARD SOKOBAN ASCII:
- * '#' = Wall
- * '@' = Player
- * '$' = Box
- * '.' = Target
- * '*' = Box on Target
- * '+' = Player on Target
- * ' ' = Empty
- *
- * OPTIONAL MECHANICS:
- * '_' / 'p' / 'P' = Pressure plate
- * 'D' / 'd'       = Door controlled by pressure plate
- * 'T' / 't'       = Player-only teleporter pad (paired)
- * 'X' / 'x'       = Single-use trap trigger tile (spawns walls when stepped on)
- * 'N' / 'S' / 'E' / 'W' = Perimeter room gateway (multi-room levels)
+ * UI controller, DOM/Canvas renderer, timer, localization, themes, dashboard & input.
+ * Depends on: locales/locale-*.js, levels.js, audio.js, engine.js
  */
 
 const GAME_VERSION = '3.0.0';
@@ -29,20 +15,9 @@ const STARS_STORAGE_KEY = 'sokonova_stars';
 const TIMER_ENABLED_STORAGE_KEY = 'sokonova_timer';
 const LANG_STORAGE_KEY = 'sokonova_lang';
 const THEME_STORAGE_KEY = 'sokonova_theme';
-const SOUND_STORAGE_KEY = 'sokonova_sound';
 
-// Gameplay & progression constants
-const MAX_UNDOS = 3;
+// Dashboard pagination
 const LEVELS_PER_PAGE = 20;
-
-// Score-based timer rules: every 15 score points above TIMER_BASE_SCORE adds one 10s tier,
-// from 30s up to a 180s cap (reached at score 261 and above)
-const TIMER_FREE_LEVELS = 10;   // levels 1..10: untimed tutorial & warm-up
-const TIMER_MIN_SECONDS = 30;   // minimum time limit (score <= 50)
-const TIMER_MAX_SECONDS = 180;  // maximum time limit (3 minutes, reached at score >= 261)
-const TIMER_STEP_SECONDS = 10;  // tier increment in seconds
-const TIMER_BASE_SCORE = 50;    // highest score still in the 30s tier
-const TIMER_SCORE_STEP = 15;    // score points per 10s tier
 
 // Localization & themes
 const SUPPORTED_LANGS = ['en', 'it', 'fr', 'es', 'de'];
@@ -128,35 +103,11 @@ const UI = {
     optTimerValue: document.getElementById('opt-timer-value')
 };
 
-// Game state
+// Session & rendering state
 let currentLevelIndex = hasDirectLevelParam ? requestedLevel - 1 : 0;
 let levelSessionId = 0;
-
-let roomsGrid = [];          // Array of 2D char grids, one per room
-let activeRoom = 0;          // Currently displayed room index
-let grid = [];               // Reference to roomsGrid[activeRoom]
-let roomPortals = [];        // Per-room Map("x,y" -> perimeter gateway metadata)
-let roomTeleporters = [];    // Per-room Map("x,y" -> { room, x, y } destination pad)
-let player = { x: 0, y: 0 };
-let plate = null;            // { room, x, y }
-let door = null;             // { room, x, y }
-let playerDir = 'down';
-let pushCount = 0;
-let lastMove = null;
-
-// Boss modifiers state (Fog of War & Traps)
-let levelHasFog = false;
-let roomTraps = [];              // Per-room Map("x,y" -> { x, y, walls, triggered })
-let roomSpawnedWalls = [];       // Per-room Set("x,y") of walls spawned by traps
-let roomFreshSpawnedWalls = [];  // Per-room Set("x,y") for one-shot spawn animation
-let roomAlertWalls = [];         // Per-room Set("x,y") for fog alert pulse on visited tiles
-let roomVisited = [];            // Per-room Set("x,y") of explored tiles when fog is active
 let fogCanvasEl = null;          // Reusable overlay <canvas> for smooth fog rendering
 let fogMaskCanvasEl = null;      // Reusable offscreen <canvas> for fog mask composition
-
-// Undo state
-let moveHistory = [];
-let undosRemaining = MAX_UNDOS;
 
 // UI & Flow flags
 let inputLocked = false;
@@ -178,15 +129,18 @@ let timerEnabled = true;
 // Preferences state
 let currentLang = 'en';
 let currentThemeIndex = 0;
-let soundEnabled = true;
-let audioCtx = null;
 
 // Ambient background controller (initialized at bottom)
 let startAmbientControl = { start: () => {}, stop: () => {} };
 
 /* =========================================================
-   PERSISTENCE & PROGRESSION
+   PERSISTENCE & AUDIO BRIDGE
    ========================================================= */
+
+function playSfx(type) {
+    const themeId = (THEMES[currentThemeIndex] && THEMES[currentThemeIndex].id) || 'classic';
+    playSound(type, { themeId, timeLeft });
+}
 
 function loadSavedStars() {
     try {
@@ -226,23 +180,6 @@ function getLatestUnlockedLevel(savedStars = loadSavedStars()) {
     return latest;
 }
 
-function calculateEarnedStars(pushes, levelEntry) {
-    const minPushes = (levelEntry && typeof levelEntry.minPushes === 'number')
-        ? levelEntry.minPushes
-        : null;
-
-    if (minPushes === null || pushes <= minPushes) return 3;
-
-    const twoStarLimit = minPushes + Math.max(2, Math.ceil(minPushes * 0.3));
-    if (pushes <= twoStarLimit) return 2;
-
-    return 1;
-}
-
-function isBossLevel(levelNumber) {
-    return levelNumber >= 20 && levelNumber % 20 === 0;
-}
-
 /* =========================================================
    LOCALIZATION
    ========================================================= */
@@ -254,7 +191,7 @@ function t(key, vars = {}) {
     let str = dict[key] !== undefined ? dict[key] : (fallback[key] !== undefined ? fallback[key] : key);
 
     for (const [k, v] of Object.entries(vars)) {
-        str = str.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
+        str = str.replace(new RegExp(`\{${k}\}`, 'g'), String(v));
     }
     return str;
 }
@@ -369,13 +306,13 @@ function setupLanguage() {
             e.stopPropagation();
             const nextIndex = (SUPPORTED_LANGS.indexOf(currentLang) + 1) % SUPPORTED_LANGS.length;
             applyLanguage(SUPPORTED_LANGS[nextIndex]);
-            playSound('move');
+            playSfx('move');
         });
     }
 }
 
 /* =========================================================
-   THEME, INPUT MODE & AUDIO
+   THEME, INPUT MODE & SOUND UI
    ========================================================= */
 
 function detectInputMode() {
@@ -408,7 +345,7 @@ function applyTheme(index) {
     if (UI.optThemeValue) UI.optThemeValue.innerText = theme.label.toUpperCase();
     updateThemeTooltip();
 
-    if (gameStarted && levelHasFog) {
+    if (gameStarted && state.levelHasFog) {
         renderFogCanvas();
     }
 
@@ -430,268 +367,33 @@ function setupTheme() {
         UI.optThemeBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             applyTheme(currentThemeIndex + 1);
-            playSound('move');
+            playSfx('move');
         });
     }
 }
 
-function getAudioContext() {
-    if (!audioCtx) {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (AudioContextClass) {
-            audioCtx = new AudioContextClass();
-        }
-    }
-    if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-    }
-    return audioCtx;
-}
-
 function updateSoundUI() {
+    const enabled = isSoundEnabled();
     if (UI.optSoundValue) {
-        UI.optSoundValue.innerText = soundEnabled ? 'ON' : 'OFF';
-        UI.optSoundValue.classList.toggle('text-emerald-400', soundEnabled);
-        UI.optSoundValue.classList.toggle('text-slate-400', !soundEnabled);
+        UI.optSoundValue.innerText = enabled ? 'ON' : 'OFF';
+        UI.optSoundValue.classList.toggle('text-emerald-400', enabled);
+        UI.optSoundValue.classList.toggle('text-slate-400', !enabled);
     }
     if (UI.optSoundBtn) {
-        UI.optSoundBtn.title = soundEnabled ? t('soundOnTitle') : t('soundOffTitle');
+        UI.optSoundBtn.title = enabled ? t('soundOnTitle') : t('soundOffTitle');
     }
 }
 
 function setupSound() {
-    try {
-        const saved = localStorage.getItem(SOUND_STORAGE_KEY);
-        if (saved === 'off') soundEnabled = false;
-    } catch (_) {}
+    loadSoundPreference();
     updateSoundUI();
 }
 
 function toggleSound() {
-    soundEnabled = !soundEnabled;
-    try {
-        localStorage.setItem(SOUND_STORAGE_KEY, soundEnabled ? 'on' : 'off');
-    } catch (_) {}
+    const enabled = setSoundEnabled(!isSoundEnabled());
     updateSoundUI();
-    if (soundEnabled) {
-        playSound('move');
-    }
-}
-
-function playSound(type) {
-    if (!soundEnabled) return;
-    const ctx = getAudioContext();
-    if (!ctx) return;
-
-    const now = ctx.currentTime;
-    const themeId = (THEMES[currentThemeIndex] && THEMES[currentThemeIndex].id) || 'classic';
-
-    const playTone = (freqStart, freqEnd, duration, wave, gainPeak, delay = 0, attack = 0.008) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = wave;
-        osc.frequency.setValueAtTime(freqStart, now + delay);
-        if (freqEnd !== freqStart) {
-            osc.frequency.exponentialRampToValueAtTime(Math.max(1, freqEnd), now + delay + duration);
-        }
-
-        const startAt = now + delay;
-        const safeAttack = Math.min(attack, duration * 0.45);
-        gain.gain.setValueAtTime(0.0001, startAt);
-        gain.gain.linearRampToValueAtTime(gainPeak, startAt + safeAttack);
-        gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(startAt);
-        osc.stop(startAt + duration + 0.015);
-    };
-
-    const playFilteredTone = (freqStart, freqEnd, filterStart, filterEnd, duration, wave, gainPeak, delay = 0, q = 3) => {
-        const osc = ctx.createOscillator();
-        const filter = ctx.createBiquadFilter();
-        const gain = ctx.createGain();
-
-        const startAt = now + delay;
-        osc.type = wave;
-        osc.frequency.setValueAtTime(freqStart, startAt);
-        if (freqEnd !== freqStart) {
-            osc.frequency.exponentialRampToValueAtTime(Math.max(1, freqEnd), startAt + duration);
-        }
-
-        filter.type = 'lowpass';
-        filter.Q.setValueAtTime(q, startAt);
-        filter.frequency.setValueAtTime(filterStart, startAt);
-        if (filterEnd !== filterStart) {
-            filter.frequency.exponentialRampToValueAtTime(Math.max(20, filterEnd), startAt + duration);
-        }
-
-        gain.gain.setValueAtTime(0.0001, startAt);
-        gain.gain.linearRampToValueAtTime(gainPeak, startAt + 0.006);
-        gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
-
-        osc.connect(filter);
-        filter.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(startAt);
-        osc.stop(startAt + duration + 0.015);
-    };
-
-    if (themeId === 'scifi') {
-        if (type === 'move') {
-            playFilteredTone(260, 140, 1400, 380, 0.055, 'sawtooth', 0.05, 0, 4);
-        } else if (type === 'portal') {
-            playFilteredTone(320, 760, 700, 2600, 0.12, 'sawtooth', 0.06, 0, 5);
-            playTone(640, 960, 0.11, 'sine', 0.06, 0.04, 0.01);
-        } else if (type === 'teleport') {
-            playFilteredTone(480, 1280, 900, 3400, 0.14, 'sawtooth', 0.065, 0, 6);
-            playTone(960, 420, 0.12, 'triangle', 0.055, 0.05, 0.008);
-        } else if (type === 'undo') {
-            playFilteredTone(520, 190, 1800, 420, 0.085, 'sawtooth', 0.055, 0, 4);
-        } else if (type === 'plateOn') {
-            playFilteredTone(340, 680, 900, 2400, 0.08, 'triangle', 0.075, 0, 4);
-        } else if (type === 'plateOff') {
-            playFilteredTone(620, 290, 2200, 700, 0.08, 'triangle', 0.065, 0, 4);
-        } else if (type === 'target') {
-            playTone(587.33, 587.33, 0.13, 'triangle', 0.08, 0, 0.01);
-            playTone(590.50, 590.50, 0.13, 'sine', 0.06, 0, 0.01);
-            playTone(880.00, 880.00, 0.22, 'triangle', 0.09, 0.07, 0.012);
-            playTone(884.00, 884.00, 0.22, 'sine', 0.07, 0.07, 0.012);
-        } else if (type === 'win') {
-            playFilteredTone(523.25, 523.25, 1200, 2800, 0.14, 'sawtooth', 0.06, 0, 3);
-            playFilteredTone(659.25, 659.25, 1400, 3000, 0.14, 'sawtooth', 0.06, 0.08, 3);
-            playFilteredTone(783.99, 783.99, 1600, 3200, 0.15, 'sawtooth', 0.065, 0.16, 3);
-            playTone(1046.50, 1046.50, 0.34, 'sine', 0.11, 0.24, 0.015);
-            playTone(1051.00, 1051.00, 0.34, 'triangle', 0.06, 0.24, 0.015);
-        } else if (type === 'tick') {
-            const isFinalSecond = timeLeft === 1;
-            playFilteredTone(isFinalSecond ? 1180 : 880, isFinalSecond ? 980 : 760, 2400, 900, 0.045, 'sawtooth', 0.055, 0, 4);
-        } else if (type === 'pause') {
-            playFilteredTone(620, 280, 2000, 600, 0.09, 'triangle', 0.06, 0, 3);
-        } else if (type === 'resume') {
-            playFilteredTone(300, 660, 800, 2200, 0.09, 'triangle', 0.065, 0, 3);
-        } else if (type === 'trap') {
-            playFilteredTone(190, 58, 1200, 180, 0.22, 'sawtooth', 0.09, 0, 5);
-            playTone(110, 52, 0.24, 'triangle', 0.08, 0.02, 0.005);
-        }
-        return;
-    }
-
-    if (themeId === 'arcade') {
-        if (type === 'move') {
-            playTone(165, 110, 0.038, 'square', 0.045, 0, 0.002);
-        } else if (type === 'portal') {
-            playTone(330, 330, 0.045, 'square', 0.055, 0, 0.002);
-            playTone(494, 494, 0.045, 'square', 0.055, 0.04, 0.002);
-            playTone(659, 659, 0.06, 'square', 0.06, 0.08, 0.002);
-        } else if (type === 'teleport') {
-            playTone(523, 262, 0.04, 'square', 0.055, 0, 0.002);
-            playTone(784, 1046, 0.075, 'square', 0.065, 0.038, 0.002);
-        } else if (type === 'undo') {
-            playTone(392, 392, 0.038, 'square', 0.05, 0, 0.002);
-            playTone(262, 262, 0.05, 'square', 0.05, 0.035, 0.002);
-        } else if (type === 'plateOn') {
-            playTone(440, 440, 0.038, 'square', 0.055, 0, 0.002);
-            playTone(587, 587, 0.05, 'square', 0.06, 0.035, 0.002);
-        } else if (type === 'plateOff') {
-            playTone(587, 587, 0.038, 'square', 0.05, 0, 0.002);
-            playTone(440, 440, 0.05, 'square', 0.05, 0.035, 0.002);
-        } else if (type === 'target') {
-            playTone(659.25, 659.25, 0.065, 'square', 0.07, 0, 0.002);
-            playTone(987.77, 987.77, 0.13, 'square', 0.08, 0.06, 0.002);
-        } else if (type === 'win') {
-            playTone(523.25, 523.25, 0.085, 'square', 0.075, 0, 0.002);
-            playTone(659.25, 659.25, 0.085, 'square', 0.075, 0.08, 0.002);
-            playTone(783.99, 783.99, 0.085, 'square', 0.075, 0.16, 0.002);
-            playTone(1046.50, 1046.50, 0.24, 'square', 0.085, 0.24, 0.002);
-        } else if (type === 'tick') {
-            const isFinalSecond = timeLeft === 1;
-            playTone(isFinalSecond ? 1046 : 784, isFinalSecond ? 1046 : 784, 0.035, 'square', 0.055, 0, 0.002);
-        } else if (type === 'pause') {
-            playTone(523, 523, 0.04, 'square', 0.055, 0, 0.002);
-            playTone(392, 392, 0.06, 'square', 0.055, 0.045, 0.002);
-        } else if (type === 'resume') {
-            playTone(392, 392, 0.04, 'square', 0.055, 0, 0.002);
-            playTone(523, 523, 0.06, 'square', 0.06, 0.045, 0.002);
-        } else if (type === 'trap') {
-            playTone(220, 110, 0.06, 'square', 0.075, 0, 0.002);
-            playTone(130, 55, 0.14, 'square', 0.085, 0.055, 0.002);
-        }
-        return;
-    }
-
-    if (themeId === 'monument') {
-        if (type === 'move') {
-            playTone(220, 175, 0.07, 'sine', 0.055, 0, 0.014);
-        } else if (type === 'portal') {
-            playTone(440, 440, 0.18, 'sine', 0.07, 0, 0.018);
-            playTone(659.25, 659.25, 0.22, 'sine', 0.065, 0.06, 0.018);
-        } else if (type === 'teleport') {
-            playTone(523.25, 523.25, 0.18, 'sine', 0.07, 0, 0.016);
-            playTone(783.99, 783.99, 0.24, 'sine', 0.075, 0.055, 0.018);
-            playTone(1567.98, 1567.98, 0.22, 'sine', 0.025, 0.055, 0.02);
-        } else if (type === 'undo') {
-            playTone(329.63, 246.94, 0.11, 'sine', 0.065, 0, 0.015);
-        } else if (type === 'plateOn') {
-            playTone(392.00, 392.00, 0.15, 'sine', 0.07, 0, 0.015);
-            playTone(783.99, 783.99, 0.15, 'sine', 0.025, 0, 0.015);
-        } else if (type === 'plateOff') {
-            playTone(293.66, 293.66, 0.15, 'sine', 0.065, 0, 0.015);
-        } else if (type === 'target') {
-            playTone(523.25, 523.25, 0.24, 'sine', 0.095, 0, 0.018);
-            playTone(1046.50, 1046.50, 0.22, 'sine', 0.03, 0, 0.02);
-            playTone(783.99, 783.99, 0.34, 'sine', 0.10, 0.08, 0.02);
-        } else if (type === 'win') {
-            playTone(523.25, 523.25, 0.32, 'sine', 0.10, 0, 0.02);
-            playTone(659.25, 659.25, 0.36, 'sine', 0.10, 0.11, 0.02);
-            playTone(783.99, 783.99, 0.44, 'sine', 0.11, 0.22, 0.02);
-            playTone(1174.66, 1174.66, 0.52, 'sine', 0.08, 0.33, 0.025);
-        } else if (type === 'tick') {
-            const isFinalSecond = timeLeft === 1;
-            playTone(isFinalSecond ? 880 : 659.25, isFinalSecond ? 880 : 659.25, 0.07, 'sine', 0.07, 0, 0.012);
-        } else if (type === 'pause') {
-            playTone(440, 329.63, 0.12, 'sine', 0.065, 0, 0.015);
-        } else if (type === 'resume') {
-            playTone(329.63, 440, 0.12, 'sine', 0.065, 0, 0.015);
-        } else if (type === 'trap') {
-            playTone(165, 78, 0.22, 'sine', 0.10, 0, 0.01);
-            playTone(110, 62, 0.26, 'triangle', 0.07, 0.03, 0.012);
-        }
-        return;
-    }
-
-    // Classic theme
-    if (type === 'move') {
-        playTone(190, 130, 0.055, 'triangle', 0.07);
-    } else if (type === 'portal') {
-        playTone(340, 540, 0.085, 'sine', 0.085, 0);
-        playTone(540, 680, 0.095, 'sine', 0.075, 0.055);
-    } else if (type === 'teleport') {
-        playTone(420, 760, 0.075, 'sine', 0.085, 0);
-        playTone(620, 980, 0.10, 'triangle', 0.075, 0.045);
-    } else if (type === 'undo') {
-        playTone(260, 165, 0.075, 'triangle', 0.08);
-    } else if (type === 'plateOn') {
-        playTone(330, 460, 0.065, 'sine', 0.08);
-    } else if (type === 'plateOff') {
-        playTone(390, 260, 0.065, 'sine', 0.07);
-    } else if (type === 'target') {
-        playTone(523.25, 523.25, 0.09, 'sine', 0.11, 0);
-        playTone(783.99, 783.99, 0.16, 'sine', 0.12, 0.065);
-    } else if (type === 'win') {
-        playTone(523.25, 523.25, 0.12, 'triangle', 0.13, 0);
-        playTone(659.25, 659.25, 0.12, 'triangle', 0.13, 0.09);
-        playTone(783.99, 783.99, 0.26, 'triangle', 0.15, 0.18);
-    } else if (type === 'tick') {
-        const isFinalSecond = timeLeft === 1;
-        playTone(isFinalSecond ? 980 : 740, isFinalSecond ? 880 : 660, 0.045, 'sine', 0.09);
-    } else if (type === 'pause') {
-        playTone(360, 240, 0.08, 'triangle', 0.075);
-    } else if (type === 'resume') {
-        playTone(240, 360, 0.08, 'triangle', 0.075);
-    } else if (type === 'trap') {
-        playTone(180, 68, 0.18, 'sawtooth', 0.08, 0, 0.005);
-        playTone(115, 55, 0.22, 'triangle', 0.095, 0.02, 0.008);
+    if (enabled) {
+        playSfx('move');
     }
 }
 
@@ -782,72 +484,8 @@ function syncCornerButtonsWidth() {
 }
 
 /* =========================================================
-   LEVEL MECHANICS: PLATES, DOORS, PORTALS, HINTS
+   LEVEL LOADING & HUD BADGES
    ========================================================= */
-
-function normalizeCoord(coord, defaultRoom = 0) {
-    if (!coord) return null;
-    if (Array.isArray(coord)) {
-        if (coord.length >= 3) return { room: coord[0], x: coord[1], y: coord[2] };
-        if (coord.length >= 2) return { room: defaultRoom, x: coord[0], y: coord[1] };
-    }
-    if (typeof coord.x === 'number' && typeof coord.y === 'number') {
-        return {
-            room: typeof coord.room === 'number' ? coord.room : defaultRoom,
-            x: coord.x,
-            y: coord.y
-        };
-    }
-    return null;
-}
-
-function isPlatePressed() {
-    if (!plate) return false;
-    const rGrid = roomsGrid[plate.room];
-    if (!rGrid || !rGrid[plate.y]) return false;
-    const cell = rGrid[plate.y][plate.x];
-    return cell === '@' || cell === '+' || cell === '$' || cell === '*';
-}
-
-function isDoorOpen() {
-    if (!door) return true;
-    if (isPlatePressed()) return true;
-    const rGrid = roomsGrid[door.room];
-    const doorCell = (rGrid && rGrid[door.y]) ? rGrid[door.y][door.x] : null;
-    return doorCell === '@' || doorCell === '+' || doorCell === '$' || doorCell === '*';
-}
-
-function isCellBlockedByDoor(roomIdx, x, y) {
-    return Boolean(door && door.room === roomIdx && door.x === x && door.y === y && !isDoorOpen());
-}
-
-function resolveGatewayGeometry(rGrid, gx, gy) {
-    const h = rGrid.length;
-    const w = rGrid[0].length;
-    const candidates = [
-        { ix: gx - 1, iy: gy, outDx: 1, outDy: 0, arrow: '→' },
-        { ix: gx + 1, iy: gy, outDx: -1, outDy: 0, arrow: '←' },
-        { ix: gx, iy: gy - 1, outDx: 0, outDy: 1, arrow: '↓' },
-        { ix: gx, iy: gy + 1, outDx: 0, outDy: -1, arrow: '↑' }
-    ];
-    for (const c of candidates) {
-        if (c.iy >= 0 && c.iy < h && c.ix >= 0 && c.ix < w) {
-            const cell = rGrid[c.iy][c.ix];
-            if (cell !== '#' && cell !== 'N' && cell !== 'S' && cell !== 'E' && cell !== 'W') {
-                return {
-                    innerX: c.ix,
-                    innerY: c.iy,
-                    outDx: c.outDx,
-                    outDy: c.outDy,
-                    inDx: -c.outDx,
-                    inDy: -c.outDy,
-                    arrow: c.arrow
-                };
-            }
-        }
-    }
-    return null;
-}
 
 function getRoomBadge() {
     let badge = document.getElementById('room-badge');
@@ -863,73 +501,12 @@ function getRoomBadge() {
 function updateRoomBadge() {
     const badge = getRoomBadge();
     if (!badge) return;
-    if (roomsGrid.length > 1) {
-        badge.innerText = formatRoomLabel(activeRoom, roomsGrid.length);
+    if (state.roomsGrid.length > 1) {
+        badge.innerText = formatRoomLabel(state.activeRoom, state.roomsGrid.length);
         badge.classList.remove('hidden');
     } else {
         badge.classList.add('hidden');
     }
-}
-
-function revealFogAround(roomIdx, cx, cy, radius = 2) {
-    if (!levelHasFog || !roomsGrid[roomIdx]) return;
-    const rGrid = roomsGrid[roomIdx];
-    const visited = roomVisited[roomIdx];
-    if (!visited) return;
-
-    for (let dy = -radius; dy <= radius; dy++) {
-        for (let dx = -radius; dx <= radius; dx++) {
-            if (Math.abs(dx) + Math.abs(dy) > radius) continue;
-            const nx = cx + dx;
-            const ny = cy + dy;
-            if (ny >= 0 && ny < rGrid.length && nx >= 0 && nx < rGrid[ny].length) {
-                visited.add(`${nx},${ny}`);
-            }
-        }
-    }
-}
-
-function triggerTrapAt(roomIdx, x, y, sessionAtMove) {
-    const trapsMap = roomTraps[roomIdx];
-    if (!trapsMap) return false;
-    const trap = trapsMap.get(`${x},${y}`);
-    if (!trap || trap.triggered) return false;
-
-    trap.triggered = true;
-    const rGrid = roomsGrid[roomIdx];
-    const spawnedSet = roomSpawnedWalls[roomIdx];
-    const freshSet = roomFreshSpawnedWalls[roomIdx];
-    const alertSet = roomAlertWalls[roomIdx];
-    const visitedSet = roomVisited[roomIdx];
-
-    for (const [wx, wy] of trap.walls) {
-        if (!rGrid || wy < 0 || wy >= rGrid.length || wx < 0 || wx >= rGrid[wy].length) continue;
-        if (rGrid[wy][wx] !== ' ') continue;
-
-        rGrid[wy][wx] = '#';
-        const key = `${wx},${wy}`;
-        if (spawnedSet) spawnedSet.add(key);
-        if (freshSet) {
-            freshSet.add(key);
-            setTimeout(() => {
-                if (sessionAtMove !== levelSessionId) return;
-                freshSet.delete(key);
-            }, 300);
-        }
-
-        const outsideImmediateSight = (activeRoom !== roomIdx) || (Math.abs(wx - player.x) + Math.abs(wy - player.y) > 2);
-        if (levelHasFog && visitedSet && visitedSet.has(key) && outsideImmediateSight && alertSet) {
-            alertSet.add(key);
-            renderFogCanvas();
-            setTimeout(() => {
-                if (sessionAtMove !== levelSessionId) return;
-                alertSet.delete(key);
-                render();
-            }, 950);
-        }
-    }
-
-    return true;
 }
 
 function updateLevelHint(index) {
@@ -968,176 +545,20 @@ function loadLevel(index) {
     }
 
     const levelEntry = levelsList[index];
-    const rawRooms = Array.isArray(levelEntry)
-        ? [levelEntry]
-        : (Array.isArray(levelEntry.rooms) && levelEntry.rooms.length > 0
-            ? levelEntry.rooms
-            : [levelEntry.map]);
+    loadLevelData(levelEntry, index, state);
 
-    const levelNumber = index + 1;
-    const boss = isBossLevel(levelNumber);
-
-    levelHasFog = Boolean(!Array.isArray(levelEntry) && levelEntry.fog);
-    roomsGrid = [];
-    roomPortals = rawRooms.map(() => new Map());
-    roomTeleporters = rawRooms.map(() => new Map());
-    roomTraps = rawRooms.map(() => new Map());
-    roomSpawnedWalls = rawRooms.map(() => new Set());
-    roomFreshSpawnedWalls = rawRooms.map(() => new Set());
-    roomAlertWalls = rawRooms.map(() => new Set());
-    roomVisited = rawRooms.map(() => new Set());
-    activeRoom = 0;
-    plate = Array.isArray(levelEntry) ? null : normalizeCoord(levelEntry.plate, 0);
-    door = Array.isArray(levelEntry) ? null : normalizeCoord(levelEntry.door, 0);
     inputLocked = false;
     pausedBySettings = false;
-    playerDir = 'down';
-    pushCount = 0;
-    lastMove = null;
-    moveHistory = [];
-    undosRemaining = boss ? 0 : MAX_UNDOS;
     if (UI.pushesDisplay) UI.pushesDisplay.innerText = '0';
 
-    const asciiTeleports = [];
-
-    for (let r = 0; r < rawRooms.length; r++) {
-        const rawData = rawRooms[r];
-        let maxWidth = 0;
-        rawData.forEach(row => {
-            if (row.length > maxWidth) maxWidth = row.length;
-        });
-
-        const rGrid = [];
-        for (let y = 0; y < rawData.length; y++) {
-            const rowArray = [];
-            for (let x = 0; x < maxWidth; x++) {
-                let char = rawData[y][x] || ' ';
-                if (char === '@' || char === '+') {
-                    activeRoom = r;
-                    player.x = x;
-                    player.y = y;
-                } else if (char === '_' || char === 'p' || char === 'P') {
-                    plate = { room: r, x, y };
-                    char = ' ';
-                } else if (char === 'D' || char === 'd') {
-                    door = { room: r, x, y };
-                    char = ' ';
-                } else if (char === 'T' || char === 't') {
-                    asciiTeleports.push({ room: r, x, y });
-                    char = ' ';
-                } else if (char === 'X' || char === 'x') {
-                    roomTraps[r].set(`${x},${y}`, { x, y, walls: [], triggered: false });
-                    char = ' ';
-                } else if (char === '%') {
-                    plate = { room: r, x, y };
-                    activeRoom = r;
-                    player.x = x;
-                    player.y = y;
-                    char = '@';
-                } else if (char === '&') {
-                    plate = { room: r, x, y };
-                    char = '$';
-                } else if (char === 'o') {
-                    door = { room: r, x, y };
-                    activeRoom = r;
-                    player.x = x;
-                    player.y = y;
-                    char = '@';
-                } else if (char === '0') {
-                    door = { room: r, x, y };
-                    char = '$';
-                } else if (char === 'N' || char === 'S' || char === 'E' || char === 'W') {
-                    char = '#';
-                }
-                rowArray.push(char);
-            }
-            rGrid.push(rowArray);
-        }
-        roomsGrid.push(rGrid);
-    }
-
-    const explicitTraps = (!Array.isArray(levelEntry) && Array.isArray(levelEntry.traps))
-        ? levelEntry.traps
-        : [];
-    for (const tr of explicitTraps) {
-        if (!tr || typeof tr.x !== 'number' || typeof tr.y !== 'number') continue;
-        const r = typeof tr.room === 'number' ? tr.room : 0;
-        if (!roomsGrid[r]) continue;
-        const walls = Array.isArray(tr.walls)
-            ? tr.walls.filter(w => Array.isArray(w) && w.length >= 2).map(w => [w[0], w[1]])
-            : [];
-        roomTraps[r].set(`${tr.x},${tr.y}`, { x: tr.x, y: tr.y, walls, triggered: false });
-    }
-
-    if (asciiTeleports.length === 2) {
-        const [tpA, tpB] = asciiTeleports;
-        roomTeleporters[tpA.room].set(`${tpA.x},${tpA.y}`, { room: tpB.room, x: tpB.x, y: tpB.y });
-        roomTeleporters[tpB.room].set(`${tpB.x},${tpB.y}`, { room: tpA.room, x: tpA.x, y: tpA.y });
-    }
-
-    const explicitTeleports = (!Array.isArray(levelEntry) && Array.isArray(levelEntry.teleports))
-        ? levelEntry.teleports
-        : [];
-    for (const tp of explicitTeleports) {
-        if (!tp || !tp.a || !tp.b) continue;
-        const aRoom = tp.a.room ?? 0;
-        const bRoom = tp.b.room ?? 0;
-        if (!roomsGrid[aRoom] || !roomsGrid[bRoom]) continue;
-        roomTeleporters[aRoom].set(`${tp.a.x},${tp.a.y}`, { room: bRoom, x: tp.b.x, y: tp.b.y });
-        roomTeleporters[bRoom].set(`${tp.b.x},${tp.b.y}`, { room: aRoom, x: tp.a.x, y: tp.a.y });
-    }
-
-    const links = (!Array.isArray(levelEntry) && Array.isArray(levelEntry.links))
-        ? levelEntry.links
-        : [];
-
-    for (const link of links) {
-        if (!link || !link.a || !link.b) continue;
-        const aRoom = link.a.room ?? 0;
-        const bRoom = link.b.room ?? 0;
-        if (!roomsGrid[aRoom] || !roomsGrid[bRoom]) continue;
-
-        const geomA = resolveGatewayGeometry(roomsGrid[aRoom], link.a.x, link.a.y);
-        const geomB = resolveGatewayGeometry(roomsGrid[bRoom], link.b.x, link.b.y);
-        if (!geomA || !geomB) continue;
-
-        roomPortals[aRoom].set(`${link.a.x},${link.a.y}`, {
-            x: link.a.x,
-            y: link.a.y,
-            arrow: geomA.arrow,
-            outDx: geomA.outDx,
-            outDy: geomA.outDy,
-            targetRoom: bRoom,
-            targetInnerX: geomB.innerX,
-            targetInnerY: geomB.innerY,
-            targetInDx: geomB.inDx,
-            targetInDy: geomB.inDy
-        });
-
-        roomPortals[bRoom].set(`${link.b.x},${link.b.y}`, {
-            x: link.b.x,
-            y: link.b.y,
-            arrow: geomB.arrow,
-            outDx: geomB.outDx,
-            outDy: geomB.outDy,
-            targetRoom: aRoom,
-            targetInnerX: geomA.innerX,
-            targetInnerY: geomA.innerY,
-            targetInDx: geomA.inDx,
-            targetInDy: geomA.inDy
-        });
-    }
-
-    grid = roomsGrid[activeRoom];
-    revealFogAround(activeRoom, player.x, player.y, 2);
     applyBoardGridDimensions();
 
-    document.body.classList.toggle('boss-level', boss);
+    document.body.classList.toggle('boss-level', state.isBoss);
     if (UI.bossBadge) {
-        UI.bossBadge.classList.toggle('hidden', !boss);
+        UI.bossBadge.classList.toggle('hidden', !state.isBoss);
     }
 
-    if (UI.levelDisplay) UI.levelDisplay.innerText = t('levelLabel', { n: levelNumber });
+    if (UI.levelDisplay) UI.levelDisplay.innerText = t('levelLabel', { n: state.levelNumber });
     updateRoomBadge();
     updateLevelHint(index);
 
@@ -1153,6 +574,7 @@ function loadLevel(index) {
    ========================================================= */
 
 function applyBoardGridDimensions() {
+    const grid = state.roomsGrid[state.activeRoom] || [];
     if (!grid.length || !grid[0].length || !UI.boardEl) return;
     const cols = grid[0].length;
     const rows = grid.length;
@@ -1162,6 +584,7 @@ function applyBoardGridDimensions() {
 }
 
 function updateCellSize() {
+    const grid = state.roomsGrid[state.activeRoom] || [];
     if (!grid.length || !grid[0].length || !UI.boardEl) return;
     const cols = grid[0].length;
     const rows = grid.length;
@@ -1186,7 +609,7 @@ function updateCellSize() {
         UI.hudControls.style.setProperty('--board-w', `${exactBoardWidth}px`);
     }
 
-    if (gameStarted && levelHasFog) {
+    if (gameStarted && state.levelHasFog) {
         renderFogCanvas();
     }
 }
@@ -1247,7 +670,8 @@ function renderFogCanvas() {
     const fogCanvas = ensureFogCanvas();
     if (!fogCanvas) return;
 
-    if (!levelHasFog || !grid.length || !grid[0].length) {
+    const grid = state.roomsGrid[state.activeRoom] || [];
+    if (!state.levelHasFog || !grid.length || !grid[0].length) {
         fogCanvas.classList.add('fog-canvas-hidden');
         const ctx = fogCanvas.getContext('2d');
         if (ctx) ctx.clearRect(0, 0, fogCanvas.width, fogCanvas.height);
@@ -1274,8 +698,8 @@ function renderFogCanvas() {
     if (!ctx) return;
 
     const cfg = readThemeFogConfig();
-    const visitedSet = roomVisited[activeRoom] || new Set();
-    const alertWallsSet = roomAlertWalls[activeRoom] || new Set();
+    const visitedSet = state.roomVisited[state.activeRoom] || new Set();
+    const alertWallsSet = state.roomAlertWalls[state.activeRoom] || new Set();
 
     // Offscreen mask with outer padding so blur never fades the outer board perimeter
     const pad = Math.ceil(cfg.blurPx * 2) + 4;
@@ -1323,8 +747,8 @@ function renderFogCanvas() {
     }
 
     // 3. Radial visibility cutout around player (same ~2-tile effective sight radius)
-    const px = pad + (player.x + 0.5) * cellSize;
-    const py = pad + (player.y + 0.5) * cellSize;
+    const px = pad + (state.player.x + 0.5) * cellSize;
+    const py = pad + (state.player.y + 0.5) * cellSize;
     const sightRadius = cellSize * 2.35;
     const innerRadius = sightRadius * Math.max(0.15, 1 - cfg.softness);
 
@@ -1382,8 +806,8 @@ function renderFogCanvas() {
 
     // 6. Optional subtle theme rim (e.g. Sci-Fi scanner perimeter)
     if (cfg.ringStroke) {
-        const localPx = (player.x + 0.5) * cellSize;
-        const localPy = (player.y + 0.5) * cellSize;
+        const localPx = (state.player.x + 0.5) * cellSize;
+        const localPy = (state.player.y + 0.5) * cellSize;
         ctx.save();
         ctx.strokeStyle = cfg.ringStroke;
         ctx.lineWidth = 1.5;
@@ -1398,7 +822,7 @@ function renderFogCanvas() {
 
 function render(withRoomTransition = false) {
     if (!UI.boardEl) return;
-    grid = roomsGrid[activeRoom];
+    const grid = state.roomsGrid[state.activeRoom] || [];
     UI.boardEl.innerHTML = '';
 
     if (withRoomTransition) {
@@ -1407,14 +831,14 @@ function render(withRoomTransition = false) {
         UI.boardEl.classList.add('room-transition');
     }
 
-    const portalsMap = roomPortals[activeRoom] || new Map();
-    const teleportersMap = roomTeleporters[activeRoom] || new Map();
-    const trapsMap = roomTraps[activeRoom] || new Map();
-    const spawnedSet = roomSpawnedWalls[activeRoom] || new Set();
-    const freshSpawnedSet = roomFreshSpawnedWalls[activeRoom] || new Set();
-    const alertWallsSet = roomAlertWalls[activeRoom] || new Set();
-    const plateActive = isPlatePressed();
-    const doorOpened = isDoorOpen();
+    const portalsMap = state.roomPortals[state.activeRoom] || new Map();
+    const teleportersMap = state.roomTeleporters[state.activeRoom] || new Map();
+    const trapsMap = state.roomTraps[state.activeRoom] || new Map();
+    const spawnedSet = state.roomSpawnedWalls[state.activeRoom] || new Set();
+    const freshSpawnedSet = state.roomFreshSpawnedWalls[state.activeRoom] || new Set();
+    const alertWallsSet = state.roomAlertWalls[state.activeRoom] || new Set();
+    const plateActive = isPlatePressed(state);
+    const doorOpened = isDoorOpen(state);
 
     for (let y = 0; y < grid.length; y++) {
         for (let x = 0; x < grid[y].length; x++) {
@@ -1451,10 +875,10 @@ function render(withRoomTransition = false) {
                 cell.classList.add('box-on-target', 'floor');
             } else if (char === '@') {
                 cell.classList.add('player', 'floor');
-                cell.dataset.dir = playerDir;
+                cell.dataset.dir = state.playerDir;
             } else if (char === '+') {
                 cell.classList.add('player', 'target');
-                cell.dataset.dir = playerDir;
+                cell.dataset.dir = state.playerDir;
             } else {
                 cell.classList.add('empty');
             }
@@ -1466,22 +890,22 @@ function render(withRoomTransition = false) {
             if (trap) {
                 cell.classList.add('trap', trap.triggered ? 'trap-triggered' : 'trap-armed');
             }
-            if (plate && plate.room === activeRoom && plate.x === x && plate.y === y) {
+            if (state.plate && state.plate.room === state.activeRoom && state.plate.x === x && state.plate.y === y) {
                 cell.classList.add('plate');
                 if (plateActive) cell.classList.add('plate-active');
             }
-            if (door && door.room === activeRoom && door.x === x && door.y === y) {
+            if (state.door && state.door.room === state.activeRoom && state.door.x === x && state.door.y === y) {
                 cell.classList.add('door', doorOpened ? 'door-open' : 'door-closed');
             }
 
-            if (lastMove && lastMove.room === activeRoom) {
-                const isMovedPlayer = lastMove.playerTo && lastMove.playerTo.x === x && lastMove.playerTo.y === y;
-                const isMovedBox = lastMove.boxTo && lastMove.boxTo.room === activeRoom && lastMove.boxTo.x === x && lastMove.boxTo.y === y;
+            if (state.lastMove && state.lastMove.room === state.activeRoom) {
+                const isMovedPlayer = state.lastMove.playerTo && state.lastMove.playerTo.x === x && state.lastMove.playerTo.y === y;
+                const isMovedBox = state.lastMove.boxTo && state.lastMove.boxTo.room === state.activeRoom && state.lastMove.boxTo.x === x && state.lastMove.boxTo.y === y;
 
                 if (isMovedPlayer || isMovedBox) {
-                    cell.style.setProperty('--dx', lastMove.dx);
-                    cell.style.setProperty('--dy', lastMove.dy);
-                    cell.classList.add(lastMove.boxLanded && isMovedBox ? 'anim-box-lock' : 'anim-slide');
+                    cell.style.setProperty('--dx', state.lastMove.dx);
+                    cell.style.setProperty('--dy', state.lastMove.dy);
+                    cell.classList.add(state.lastMove.boxLanded && isMovedBox ? 'anim-box-lock' : 'anim-slide');
                 }
             }
 
@@ -1493,358 +917,143 @@ function render(withRoomTransition = false) {
 }
 
 /* =========================================================
-   MOVEMENT, UNDO & WIN CONDITION
+   MOVEMENT CONTROLLER, UNDO & WIN FLOW
    ========================================================= */
 
 function updateUndoUI() {
     if (!UI.undoBtn) return;
     const boss = isBossLevel(currentLevelIndex + 1);
-    const canUndo = !boss && !isPaused && !settingsOpen && undosRemaining > 0 && moveHistory.length > 0 && !inputLocked;
+    const canUndo = !boss && !isPaused && !settingsOpen && state.undosRemaining > 0 && state.moveHistory.length > 0 && !inputLocked;
     UI.undoBtn.disabled = !canUndo;
 
     if (boss) {
         UI.undoBtn.title = t('undoBossTitle');
-    } else if (undosRemaining > 0) {
-        UI.undoBtn.title = t('undoTitle', { left: undosRemaining });
+    } else if (state.undosRemaining > 0) {
+        UI.undoBtn.title = t('undoTitle', { left: state.undosRemaining });
     } else {
         UI.undoBtn.title = t('undoEmptyTitle');
     }
 }
 
-function recordMoveSnapshot() {
-    if (isBossLevel(currentLevelIndex + 1)) return;
-    moveHistory.push({
-        roomsGrid: roomsGrid.map(r => r.map(row => [...row])),
-        activeRoom,
-        player: { x: player.x, y: player.y },
-        playerDir,
-        pushCount
-    });
-    if (moveHistory.length > MAX_UNDOS) {
-        moveHistory.shift();
-    }
-}
-
 function undoMove() {
     if (inputLocked || isPaused || settingsOpen || !gameStarted) return;
-    if (isBossLevel(currentLevelIndex + 1)) return;
-    if (undosRemaining <= 0 || moveHistory.length === 0) return;
 
-    const prev = moveHistory.pop();
-    undosRemaining--;
+    const { undone, roomChanged } = undoState(state);
+    if (!undone) return;
 
-    const roomChanged = activeRoom !== prev.activeRoom;
-    roomsGrid = prev.roomsGrid;
-    activeRoom = prev.activeRoom;
-    grid = roomsGrid[activeRoom];
-    player = { x: prev.player.x, y: prev.player.y };
-    playerDir = prev.playerDir;
-    pushCount = prev.pushCount;
-    if (UI.pushesDisplay) UI.pushesDisplay.innerText = pushCount;
-    lastMove = null;
+    if (UI.pushesDisplay) UI.pushesDisplay.innerText = state.pushCount;
 
     if (roomChanged) {
         applyBoardGridDimensions();
         updateRoomBadge();
     }
     render(roomChanged);
-    playSound('undo');
+    playSfx('undo');
     updateUndoUI();
 }
 
-function dirNameFromDelta(dx, dy) {
-    if (dy === -1) return 'up';
-    if (dy === 1) return 'down';
-    if (dx === -1) return 'left';
-    return 'right';
-}
-
-function updatePlayerDirection(dx, dy) {
-    playerDir = dirNameFromDelta(dx, dy);
+function updatePlayerDirectionUI() {
     const playerEl = UI.boardEl ? UI.boardEl.querySelector('.player') : null;
-    if (playerEl) playerEl.dataset.dir = playerDir;
+    if (playerEl) playerEl.dataset.dir = state.playerDir;
 }
 
 function move(dx, dy) {
-    updatePlayerDirection(dx, dy);
-
-    const curGrid = roomsGrid[activeRoom];
-    const portalsMap = roomPortals[activeRoom] || new Map();
-    const newX = player.x + dx;
-    const newY = player.y + dy;
-
-    if (newY < 0 || newY >= curGrid.length || newX < 0 || newX >= curGrid[newY].length) return;
-
-    const directPortal = portalsMap.get(`${newX},${newY}`);
-    if (directPortal) {
-        const dstRoom = directPortal.targetRoom;
-        const dstGrid = roomsGrid[dstRoom];
-        const dstX = directPortal.targetInnerX;
-        const dstY = directPortal.targetInnerY;
-        const dstCell = dstGrid[dstY][dstX];
-
-        if ((dstCell === ' ' || dstCell === '.') && !isCellBlockedByDoor(dstRoom, dstX, dstY)) {
-            applyStateTransition({
-                px: player.x,
-                py: player.y,
-                pDestRoom: dstRoom,
-                pDestX: dstX,
-                pDestY: dstY,
-                pushedBox: false,
-                portalUsed: true,
-                arrivalDir: dirNameFromDelta(directPortal.targetInDx, directPortal.targetInDy)
-            });
-            return;
-        }
-
-        if (dstCell === '$' || dstCell === '*') {
-            const beyondX = dstX + directPortal.targetInDx;
-            const beyondY = dstY + directPortal.targetInDy;
-            if (
-                beyondY >= 0 && beyondY < dstGrid.length &&
-                beyondX >= 0 && beyondX < dstGrid[beyondY].length
-            ) {
-                const beyondCell = dstGrid[beyondY][beyondX];
-                if ((beyondCell === ' ' || beyondCell === '.') && !isCellBlockedByDoor(dstRoom, beyondX, beyondY)) {
-                    applyStateTransition({
-                        px: player.x,
-                        py: player.y,
-                        pDestRoom: dstRoom,
-                        pDestX: dstX,
-                        pDestY: dstY,
-                        pushedBox: true,
-                        bSrcRoom: dstRoom,
-                        bSrcX: dstX,
-                        bSrcY: dstY,
-                        bDestRoom: dstRoom,
-                        bDestX: beyondX,
-                        bDestY: beyondY,
-                        portalUsed: true,
-                        arrivalDir: dirNameFromDelta(directPortal.targetInDx, directPortal.targetInDy)
-                    });
-                }
-            }
-        }
-        return;
-    }
-
-    const targetCell = curGrid[newY][newX];
-    if (targetCell === '#' || isCellBlockedByDoor(activeRoom, newX, newY)) return;
-
-    if (targetCell === ' ' || targetCell === '.') {
-        applyStateTransition({
-            px: player.x,
-            py: player.y,
-            pDestRoom: activeRoom,
-            pDestX: newX,
-            pDestY: newY,
-            pushedBox: false,
-            portalUsed: false
-        });
-        return;
-    }
-
-    if (targetCell === '$' || targetCell === '*') {
-        const beyondX = newX + dx;
-        const beyondY = newY + dy;
-
-        if (beyondY >= 0 && beyondY < curGrid.length && beyondX >= 0 && beyondX < curGrid[beyondY].length) {
-            const boxPortal = portalsMap.get(`${beyondX},${beyondY}`);
-            if (boxPortal) {
-                const dstRoom = boxPortal.targetRoom;
-                const dstGrid = roomsGrid[dstRoom];
-                const dstX = boxPortal.targetInnerX;
-                const dstY = boxPortal.targetInnerY;
-                const dstCell = dstGrid[dstY][dstX];
-
-                if ((dstCell === ' ' || dstCell === '.') && !isCellBlockedByDoor(dstRoom, dstX, dstY)) {
-                    applyStateTransition({
-                        px: player.x,
-                        py: player.y,
-                        pDestRoom: activeRoom,
-                        pDestX: newX,
-                        pDestY: newY,
-                        pushedBox: true,
-                        bSrcRoom: activeRoom,
-                        bSrcX: newX,
-                        bSrcY: newY,
-                        bDestRoom: dstRoom,
-                        bDestX: dstX,
-                        bDestY: dstY,
-                        portalUsed: true
-                    });
-                }
-                return;
-            }
-
-            const beyondCell = curGrid[beyondY][beyondX];
-            if ((beyondCell === ' ' || beyondCell === '.') && !isCellBlockedByDoor(activeRoom, beyondX, beyondY)) {
-                applyStateTransition({
-                    px: player.x,
-                    py: player.y,
-                    pDestRoom: activeRoom,
-                    pDestX: newX,
-                    pDestY: newY,
-                    pushedBox: true,
-                    bSrcRoom: activeRoom,
-                    bSrcX: newX,
-                    bSrcY: newY,
-                    bDestRoom: activeRoom,
-                    bDestX: beyondX,
-                    bDestY: beyondY,
-                    portalUsed: false
-                });
-            }
-        }
-    }
-}
-
-function applyStateTransition(tr) {
     const sessionAtMove = levelSessionId;
-    recordMoveSnapshot();
+    const res = stepMove(dx, dy, state);
+
+    if (!res.moved) {
+        if (res.dirChanged) updatePlayerDirectionUI();
+        return;
+    }
+
     startLevelTimer();
+    if (UI.pushesDisplay) UI.pushesDisplay.innerText = state.pushCount;
 
-    const wasDoorOpen = isDoorOpen();
-    const prevRoom = activeRoom;
-    const srcGrid = roomsGrid[prevRoom];
-
-    srcGrid[tr.py][tr.px] = (srcGrid[tr.py][tr.px] === '+') ? '.' : ' ';
-
-    if (tr.pushedBox) {
-        pushCount++;
-        if (UI.pushesDisplay) UI.pushesDisplay.innerText = pushCount;
-
-        const bSrcGrid = roomsGrid[tr.bSrcRoom];
-        bSrcGrid[tr.bSrcY][tr.bSrcX] = (bSrcGrid[tr.bSrcY][tr.bSrcX] === '*') ? '.' : ' ';
-
-        const bDestGrid = roomsGrid[tr.bDestRoom];
-        const beyondWasTarget = (bDestGrid[tr.bDestY][tr.bDestX] === '.');
-        bDestGrid[tr.bDestY][tr.bDestX] = beyondWasTarget ? '*' : '$';
-    }
-
-    let finalPRoom = tr.pDestRoom;
-    let finalPX = tr.pDestX;
-    let finalPY = tr.pDestY;
-    let teleported = false;
-
-    const tpMap = roomTeleporters[tr.pDestRoom];
-    if (tpMap) {
-        const tpDest = tpMap.get(`${tr.pDestX},${tr.pDestY}`);
-        if (tpDest) {
-            const tpCell = roomsGrid[tpDest.room][tpDest.y][tpDest.x];
-            if ((tpCell === ' ' || tpCell === '.') && !isCellBlockedByDoor(tpDest.room, tpDest.x, tpDest.y)) {
-                finalPRoom = tpDest.room;
-                finalPX = tpDest.x;
-                finalPY = tpDest.y;
-                teleported = true;
-            }
+    for (const ev of res.trapEvents) {
+        if (ev.freshKeys.length > 0) {
+            setTimeout(() => {
+                if (sessionAtMove !== levelSessionId) return;
+                const freshSet = state.roomFreshSpawnedWalls[ev.room];
+                if (freshSet) {
+                    for (const k of ev.freshKeys) freshSet.delete(k);
+                }
+            }, 300);
+        }
+        if (ev.alertKeys.length > 0) {
+            renderFogCanvas();
+            setTimeout(() => {
+                if (sessionAtMove !== levelSessionId) return;
+                const alertSet = state.roomAlertWalls[ev.room];
+                if (alertSet) {
+                    for (const k of ev.alertKeys) alertSet.delete(k);
+                }
+                render();
+            }, 950);
         }
     }
-
-    const pDestGrid = roomsGrid[finalPRoom];
-    const destWasTarget = (pDestGrid[finalPY][finalPX] === '.');
-    pDestGrid[finalPY][finalPX] = destWasTarget ? '+' : '@';
-
-    activeRoom = finalPRoom;
-    grid = roomsGrid[activeRoom];
-    player.x = finalPX;
-    player.y = finalPY;
-    if (tr.arrivalDir) {
-        playerDir = tr.arrivalDir;
-    }
-
-    revealFogAround(tr.pDestRoom, tr.pDestX, tr.pDestY, 2);
-    revealFogAround(finalPRoom, finalPX, finalPY, 2);
-
-    let trapTriggered = triggerTrapAt(tr.pDestRoom, tr.pDestX, tr.pDestY, sessionAtMove);
-    if (teleported && (finalPRoom !== tr.pDestRoom || finalPX !== tr.pDestX || finalPY !== tr.pDestY)) {
-        if (triggerTrapAt(finalPRoom, finalPX, finalPY, sessionAtMove)) {
-            trapTriggered = true;
-        }
-    }
-
-    const roomChanged = (prevRoom !== activeRoom);
-    const nowDoorOpen = isDoorOpen();
-    const boxLandedOnTarget = tr.pushedBox && (roomsGrid[tr.bDestRoom][tr.bDestY][tr.bDestX] === '*');
 
     const finishMove = () => {
         if (!gameStarted || sessionAtMove !== levelSessionId) return;
 
-        if (!roomChanged && !teleported) {
-            lastMove = {
-                room: activeRoom,
-                dx: finalPX - tr.px,
-                dy: finalPY - tr.py,
-                playerTo: { x: finalPX, y: finalPY },
-                boxTo: tr.pushedBox
-                    ? { room: tr.bDestRoom, x: tr.bDestX, y: tr.bDestY }
-                    : null,
-                boxLanded: boxLandedOnTarget
-            };
-        } else if (!roomChanged && teleported) {
-            lastMove = tr.pushedBox
-                ? {
-                    room: activeRoom,
-                    dx: tr.bDestX - tr.bSrcX,
-                    dy: tr.bDestY - tr.bSrcY,
-                    playerTo: null,
-                    boxTo: { room: tr.bDestRoom, x: tr.bDestX, y: tr.bDestY },
-                    boxLanded: boxLandedOnTarget
-                }
-                : null;
-        } else {
-            lastMove = null;
+        state.lastMove = res.nextLastMove;
+        if (res.roomChanged) {
             applyBoardGridDimensions();
             updateRoomBadge();
         }
 
-        render(roomChanged);
+        render(res.roomChanged);
 
-        if (trapTriggered && UI.boardEl) {
+        if (res.trapTriggered && UI.boardEl) {
             UI.boardEl.classList.remove('board-trap-shake');
             void UI.boardEl.offsetWidth;
             UI.boardEl.classList.add('board-trap-shake');
         }
 
-        if (teleported && UI.boardEl) {
-            const destCell = UI.boardEl.children[finalPY * grid[0].length + finalPX];
+        if (res.teleported && UI.boardEl) {
+            const activeGrid = state.roomsGrid[state.activeRoom] || [];
+            const cols = activeGrid[0] ? activeGrid[0].length : 0;
+            const destCell = UI.boardEl.children[res.teleportExit.y * cols + res.teleportExit.x];
             if (destCell) {
                 destCell.classList.add('player-teleport-in');
                 setTimeout(() => destCell.classList.remove('player-teleport-in'), 140);
             }
         }
 
-        if (trapTriggered) {
-            playSound('trap');
+        if (res.trapTriggered) {
+            playSfx('trap');
         }
-        if (boxLandedOnTarget) {
-            playSound('target');
-        } else if (!trapTriggered && !teleported && tr.portalUsed) {
-            playSound('portal');
-        } else if (!trapTriggered && !teleported && door && wasDoorOpen !== nowDoorOpen) {
-            playSound(nowDoorOpen ? 'plateOn' : 'plateOff');
-        } else if (!trapTriggered && !teleported) {
-            playSound('move');
+        if (res.boxLandedOnTarget) {
+            playSfx('target');
+        } else if (!res.trapTriggered && !res.teleported && res.portalUsed) {
+            playSfx('portal');
+        } else if (!res.trapTriggered && !res.teleported && res.doorChanged) {
+            playSfx(res.doorOpened ? 'plateOn' : 'plateOff');
+        } else if (!res.trapTriggered && !res.teleported) {
+            playSfx('move');
         }
 
-        lastMove = null;
+        state.lastMove = null;
         inputLocked = false;
         updateUndoUI();
         updatePauseUI();
-        checkWinCondition();
+
+        if (res.won) {
+            handleLevelWin();
+        }
     };
 
-    if (teleported) {
+    if (res.teleported) {
         inputLocked = true;
         updatePauseUI();
-        playSound('teleport');
+        playSfx('teleport');
 
-        if (prevRoom === tr.pDestRoom && UI.boardEl) {
-            const cols = roomsGrid[prevRoom][0].length;
-            const entryCell = UI.boardEl.children[tr.pDestY * cols + tr.pDestX];
+        if (res.prevRoom === res.teleportEntry.room && UI.boardEl) {
+            const prevGrid = state.roomsGrid[res.prevRoom] || [];
+            const cols = prevGrid[0] ? prevGrid[0].length : 0;
+            const entryCell = UI.boardEl.children[res.teleportEntry.y * cols + res.teleportEntry.x];
             if (entryCell) {
                 entryCell.classList.add('player', 'player-teleport-out');
-                entryCell.dataset.dir = playerDir;
+                entryCell.dataset.dir = state.playerDir;
             }
         }
 
@@ -1854,74 +1063,54 @@ function applyStateTransition(tr) {
     }
 }
 
-function checkWinCondition() {
-    let totalBoxes = 0;
-    let unplacedBoxes = 0;
+function handleLevelWin() {
+    const winSession = levelSessionId;
+    inputLocked = true;
+    clearInterval(timerInterval);
+    timerInterval = null;
+    updateUndoUI();
+    updatePauseUI();
+    playSfx('win');
 
-    for (let r = 0; r < roomsGrid.length; r++) {
-        const rGrid = roomsGrid[r];
-        for (let y = 0; y < rGrid.length; y++) {
-            for (let x = 0; x < rGrid[y].length; x++) {
-                const cell = rGrid[y][x];
-                if (cell === '$') {
-                    totalBoxes++;
-                    unplacedBoxes++;
-                } else if (cell === '*') {
-                    totalBoxes++;
-                }
+    state.playerDir = 'down';
+    render();
+    const playerEl = UI.boardEl ? UI.boardEl.querySelector('.player') : null;
+    if (playerEl) {
+        playerEl.dataset.dir = 'down';
+        playerEl.classList.add('player-victory');
+        const smile = document.createElement('span');
+        smile.className = 'victory-smile';
+        playerEl.appendChild(smile);
+    }
+
+    const completedLevel = currentLevelIndex + 1;
+    const levelEntry = levelsList[currentLevelIndex];
+    const earnedStars = calculateEarnedStars(state.pushCount, levelEntry);
+    saveLevelStars(completedLevel, earnedStars);
+
+    setTimeout(() => {
+        if (!gameStarted || winSession !== levelSessionId) return;
+
+        const isLastLevel = completedLevel >= levelsList.length;
+        const wasBoss = isBossLevel(completedLevel);
+        const title = isLastLevel
+            ? t('victoryTitle')
+            : (wasBoss ? t('bossDefeatedTitle') : t('levelCompleteTitle'));
+        const msg = isLastLevel
+            ? t('victoryMsg')
+            : t('levelCompleteMsg');
+
+        showModal(title, msg, () => {
+            if (isLastLevel) {
+                goHome();
+            } else {
+                currentLevelIndex++;
+                loadLevel(currentLevelIndex);
             }
-        }
-    }
-
-    if (totalBoxes > 0 && unplacedBoxes === 0) {
-        const winSession = levelSessionId;
-        inputLocked = true;
-        clearInterval(timerInterval);
-        timerInterval = null;
-        updateUndoUI();
-        updatePauseUI();
-        playSound('win');
-
-        playerDir = 'down';
-        render();
-        const playerEl = UI.boardEl ? UI.boardEl.querySelector('.player') : null;
-        if (playerEl) {
-            playerEl.dataset.dir = 'down';
-            playerEl.classList.add('player-victory');
-            const smile = document.createElement('span');
-            smile.className = 'victory-smile';
-            playerEl.appendChild(smile);
-        }
-
-        const completedLevel = currentLevelIndex + 1;
-        const levelEntry = levelsList[currentLevelIndex];
-        const earnedStars = calculateEarnedStars(pushCount, levelEntry);
-        saveLevelStars(completedLevel, earnedStars);
-
-        setTimeout(() => {
-            if (!gameStarted || winSession !== levelSessionId) return;
-
-            const isLastLevel = completedLevel >= levelsList.length;
-            const wasBoss = isBossLevel(completedLevel);
-            const title = isLastLevel
-                ? t('victoryTitle')
-                : (wasBoss ? t('bossDefeatedTitle') : t('levelCompleteTitle'));
-            const msg = isLastLevel
-                ? t('victoryMsg')
-                : t('levelCompleteMsg');
-
-            showModal(title, msg, () => {
-                if (isLastLevel) {
-                    goHome();
-                } else {
-                    currentLevelIndex++;
-                    loadLevel(currentLevelIndex);
-                }
-            }, {
-                earned: earnedStars
-            });
-        }, 750);
-    }
+        }, {
+            earned: earnedStars
+        });
+    }, 750);
 }
 
 function restartCurrentLevel() {
@@ -1932,23 +1121,6 @@ function restartCurrentLevel() {
 /* =========================================================
    TIMER & PAUSE MANAGEMENT
    ========================================================= */
-
-function timeLimitForLevel(index, levelEntry) {
-    if (!timerEnabled) return null;
-    if (index < TIMER_FREE_LEVELS) return null;
-
-    const score = (levelEntry && typeof levelEntry.score === 'number')
-        ? levelEntry.score
-        : TIMER_BASE_SCORE;
-
-    const maxTiers = Math.floor((TIMER_MAX_SECONDS - TIMER_MIN_SECONDS) / TIMER_STEP_SECONDS);
-    const tier = Math.max(
-        0,
-        Math.min(maxTiers, Math.ceil((score - TIMER_BASE_SCORE) / TIMER_SCORE_STEP))
-    );
-
-    return TIMER_MIN_SECONDS + tier * TIMER_STEP_SECONDS;
-}
 
 function updateTimerSettingUI() {
     if (!UI.optTimerValue) return;
@@ -1990,7 +1162,7 @@ function toggleTimerSetting() {
         }
     }
 
-    playSound('move');
+    playSfx('move');
 }
 
 function updatePauseUI() {
@@ -2036,7 +1208,7 @@ function pauseGame() {
 
     updateUndoUI();
     updatePauseUI();
-    playSound('pause');
+    playSfx('pause');
 }
 
 function resumeGame() {
@@ -2045,7 +1217,7 @@ function resumeGame() {
     if (timerEnabled && timerStarted && timeLimit > 0 && !inputLocked && !settingsOpen) {
         runTimerInterval();
     }
-    playSound('resume');
+    playSfx('resume');
 }
 
 function togglePause() {
@@ -2061,7 +1233,7 @@ function setupTimer(index, levelEntry) {
     timerInterval = null;
     timerStarted = false;
 
-    const limit = timeLimitForLevel(index, levelEntry);
+    const limit = timeLimitForLevel(index, levelEntry, timerEnabled);
 
     if (limit === null) {
         timeLimit = 0;
@@ -2088,7 +1260,7 @@ function runTimerInterval() {
         updateTimerUI();
 
         if (timeLeft > 0 && timeLeft <= 5) {
-            playSound('tick');
+            playSfx('tick');
         }
 
         if (timeLeft <= 0) {
@@ -2305,7 +1477,7 @@ function changeDashboardPage(delta) {
     if (next !== dashboardPage) {
         dashboardPage = next;
         renderDashboard();
-        playSound('move');
+        playSfx('move');
     }
 }
 
@@ -2406,7 +1578,7 @@ function renderDashboard() {
                 if (dashboardPage !== p) {
                     dashboardPage = p;
                     renderDashboard();
-                    playSound('move');
+                    playSfx('move');
                 }
             });
             UI.dashDots.appendChild(dot);
